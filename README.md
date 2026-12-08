@@ -1,4 +1,8 @@
-# Nord-Potsdam · Mobility Intelligence (Version 12)
+# Nord-Potsdam · Verkehrsmanagement
+
+Die [aktuelle Anwendung](https://nord-potsdam-verkehrsmanagement.onrender.com/) läuft mit Python auf Render. Der bisherige GitHub-Pages-Aufruf leitet dorthin weiter. Der Quellcode der aktuellen Anwendung liegt im Zweig [`trafficdesk`](https://github.com/W1RSCH/nord-potsdam-mobility/tree/trafficdesk); dort ist auch die [Projektbeispieldatei](https://github.com/W1RSCH/nord-potsdam-mobility/blob/trafficdesk/trafficdesk/data/beispielprojekt_nord_potsdam.json) verfügbar.
+
+## Archivierte statische Version 12
 
 Lokale, browserbasierte GIS-/Verkehrsmanagement-Anwendung für die Bestandsaufnahme und eine erste verkehrliche Potenzialanalyse in Potsdam. Das bestehende Layout (Fullscreen-Karte, schwebendes Layer-Menü, dynamische Legende) bleibt erhalten. Grunddaten liegen lokal unter `./data/`; es gibt bewusst **keine Datei-Upload-Funktion in der Webseite**.
 
