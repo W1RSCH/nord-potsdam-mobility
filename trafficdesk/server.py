@@ -181,6 +181,8 @@ def _sensor_readings(event, minute, metrics=None):
     result=[]
     event_links = [(item, MODEL._event_links(item)) for item in generic_events]
     for sensor in _detectors():
+        if sensor.get("enabled") is False:
+            continue
         relevant = [item for item, links in event_links if item.get("scope") == "area" or sensor.get("edge_id") in links]
         sensor_values = dict(values if relevant or not generic_events else base_values)
         sensor_values["Uhrzeit"] = minute
@@ -563,8 +565,18 @@ class Handler(BaseHTTPRequestHandler):
                     node = min(nodes, key=lambda n: (MODEL.node_coords[n][0]-location[0])**2 + (MODEL.node_coords[n][1]-location[1])**2)
                     location = list(MODEL.node_coords[node])
                 nearest = MODEL.nearest_link(location[0], location[1])
-                sensor = {"id": str(body.get("id") or f"sensor-{len(current_workspace().get('sensors', []))+1}"), "type": sensor_type, "name": str(body.get("name") or sensor_type)[:100], "location": location, "edge_id": nearest["id"], "measures": body.get("measures", []), "status": "simuliert / verfügbar", "interval_min": 5, "capture_m": 150, "quality": 0.8}
+                sensor = {"id": str(body.get("id") or f"sensor-{uuid4().hex[:8]}"), "type": sensor_type, "name": str(body.get("name") or sensor_type)[:100], "location": location, "edge_id": nearest["id"], "measures": body.get("measures", []), "enabled": True, "status": "simuliert / verfügbar", "interval_min": 5, "capture_m": 150, "quality": 0.8}
                 current_workspace().setdefault("sensors", []).append(sensor); persist(); self._send_json({"ok": True, "sensor": sensor}); return
+            if parsed.path in {"/api/sensors/toggle", "/api/sensors/delete"}:
+                sensors = current_workspace().setdefault("sensors", [])
+                sensor = next((item for item in sensors if item.get("id") == body.get("id")), None)
+                if sensor is None:
+                    raise ValueError("Sensor nicht gefunden.")
+                if parsed.path.endswith("/delete"):
+                    sensors.remove(sensor)
+                else:
+                    sensor["enabled"] = bool(body.get("enabled"))
+                persist(); self._send_json({"ok": True}); return
             if parsed.path == "/api/measures/save":
                 if not isinstance(body, dict) or not str(body.get("name", "")).strip() or not body.get("category"):
                     raise ValueError("Name und Maßnahmenkategorie sind erforderlich.")

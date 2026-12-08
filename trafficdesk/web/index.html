@@ -18,6 +18,7 @@
       <div class="project-chip"><span class="live-dot"></span> NORD-POTSDAM <span class="chip-muted">· DEMO</span></div>
       <nav class="main-nav" aria-label="Arbeitsbereiche">
         <button class="nav-item active" data-screen="live"><span class="nav-icon">◉</span><span>Lagebild</span><span class="nav-count" id="active-event-count">0</span></button>
+        <button class="nav-item nav-subitem" data-screen="sensors"><span class="nav-icon">⌖</span><span>Sensoren</span><span class="nav-count" id="sensor-count">0</span></button>
         <div class="nav-event-row"><button class="nav-item" data-screen="events"><span class="nav-icon">⌁</span><span>Ereignisse</span></button><label class="event-master-switch" title="Alle Ereignisse in der Simulation ein- oder ausschalten"><input id="events-enabled" type="checkbox" checked aria-label="Alle Ereignisse aktivieren"><span></span></label></div>
         <button class="nav-item" data-screen="strategies"><span class="nav-icon">◈</span><span>Strategien &amp; Maßnahmen</span></button>
       </nav>
@@ -77,10 +78,12 @@
         <section class="kpi-section">
           <div class="kpi-header"><div><span class="panel-kicker">SITUATIONSVERGLEICH</span><h2>Wirkung zur aktuellen Simulationszeit</h2></div><div class="synthetic-label"><span class="synthetic-dot"></span> Alle Werte sind Simulationsergebnisse</div></div>
           <div id="kpi-grid" class="kpi-grid"></div>
-          <div class="scenario-tools card"><span>Aktuelle Strategiekonstellation</span><button id="record-scenario" class="button button-small">Lauf aufzeichnen</button><button id="compare-scenarios" class="button button-small">Vergleich anzeigen</button><div id="scenario-comparison" class="scenario-comparison"></div></div>
+          <div class="scenario-tools card"><span>Aufgezeichnete Läufe · maximal 5</span><button id="record-scenario" class="button button-small">Lauf aufzeichnen</button><div id="scenario-comparison" class="scenario-comparison"></div></div>
         </section>
         <div class="model-note" id="model-note">Modell: vereinfachtes Link- und Knotenmodell mit Rückstauausbreitung. Tagesgang und Sensorwerte sind synthetisch.</div>
       </section>
+
+      <section id="screen-sensors" class="screen"><div class="section-intro"><div><span class="panel-kicker">MESSSTELLEN</span><h2>Sensoren</h2><p>Sensoren auf der Karte setzen, aktivieren oder entfernen.</p></div><button id="sensor-add-list" class="button button-primary">＋ Sensor hinzufügen</button></div><div id="sensor-list" class="sensor-list"></div></section>
 
       <section id="screen-events" class="screen">
         <div class="section-intro"><div><span class="panel-kicker">EREIGNISMANAGEMENT · MARZ FB 6</span><h2>Ereigniskalender</h2><p>Ereignistypen definieren Wirkungen. Lokale Typen können mehrfach auf der Karte platziert werden.</p></div><button id="new-event" class="button button-primary">＋ Ereignistyp</button></div>
@@ -146,6 +149,7 @@
         <label>Radgeschwindigkeit (%)<input name="bike_speed_pct" type="number" min="-90" max="100" step="1" value="0"></label>
         <div class="event-impact-hint">Negative Werte senken, positive erhöhen den jeweiligen Modellwert. Lokale Maßnahmen erhalten nach dem Speichern Kartenplatzierungen.</div>
       </div><div class="form-actions"><button type="button" class="button button-danger hidden" id="measure-delete">Löschen</button><span class="form-spacer"></span><button type="button" class="button button-quiet" id="measure-cancel">Abbrechen</button><button type="submit" class="button button-primary">Speichern</button></div></form></dialog>
+      <dialog id="chart-dialog" class="chart-dialog"><button id="chart-dialog-close" class="icon-button" type="button" title="Graph schließen">×</button><div id="chart-dialog-content"></div></dialog>
     </main>
   </div>
   <script src="/vendor/leaflet.js"></script>

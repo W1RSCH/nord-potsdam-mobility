@@ -118,6 +118,13 @@ def _fallback_roads() -> list[dict[str, Any]]:
     return out
 
 
+def _transit_occupancy(minute: int, road_utilization: float, transit_delay: float) -> float:
+    """Illustrative seat occupancy proxy; no observed passenger counts are available."""
+    morning = max(0.0, 1.0 - abs(minute - 480) / 150) * 15
+    evening = max(0.0, 1.0 - abs(minute - 1020) / 180) * 12
+    return round(min(150.0, max(0.0, 20 + .65 * road_utilization + morning + evening + 1.4 * transit_delay)), 1)
+
+
 class TrafficModel:
     def __init__(self) -> None:
         self.links = self._load_osm_links()
@@ -416,6 +423,7 @@ class TrafficModel:
                   "queue": round(float(propagated.sum()), 1), "transit_delay": round(max(.2, transit_delay), 1),
                   "event_active": bool(active), "affected_count": int(np.count_nonzero(affected)),
                   "target_speed": round(float(speed[target]), 1), "target_vc": round(float(vc[target]), 2)}
+        result["transit_occupancy"] = _transit_occupancy(minute, result["utilization"], result["transit_delay"])
         if include_links:
             result["links"] = [{"id": link["id"], "flow": round(float(flow[i])), "vc": round(float(vc[i]), 2),
                                  "speed": round(float(speed[i]), 1), "queue": round(float(propagated[i]), 1),
@@ -520,6 +528,7 @@ class TrafficModel:
         transit_delay = round(max(.2, transit_delay * transit_multiplier), 1)
         target_data = prelim.get(next((item.get("edge_id") for item in active_events if item.get("edge_id")), self.target["id"]), prelim[self.target["id"]])
         result = {"flow": round(total_flow), "utilization": round(mean_vc * 100, 1), "speed": round(weighted_speed, 1), "travel_time": round(travel_time, 1), "queue": round(queue_total, 1), "transit_delay": round(transit_delay, 1), "event_active": active, "affected_count": len(affected), "target_speed": round(float(target_data["speed"]), 1), "target_vc": round(float(target_data["vc"]), 2)}
+        result["transit_occupancy"] = _transit_occupancy(minute, result["utilization"], result["transit_delay"])
         if include_links:
             features = []
             for link in self.map_links:

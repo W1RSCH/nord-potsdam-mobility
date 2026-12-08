@@ -50,6 +50,15 @@ class HostedSessionTests(unittest.TestCase):
             self.assertEqual(len(call(visitor_a, "/api/workspace")["events"]), 1)
             self.assertEqual(call(visitor_b, "/api/workspace")["events"], [])
             self.assertEqual(len(call(visitor_a, "/api/project/export")["workspace"]["events"]), 1)
+            sensor = call(visitor_a, "/api/sensors/save", {"type": "Induktionsschleife",
+                      "location": [13.07, 52.43], "measures": ["Verkehrsstärke"]})["sensor"]
+            readings = call(visitor_a, "/api/state?minute=480&map_case=summary")["sensor_readings"]
+            self.assertTrue(any(item["sensor_id"] == sensor["id"] for item in readings))
+            call(visitor_a, "/api/sensors/toggle", {"id": sensor["id"], "enabled": False})
+            readings = call(visitor_a, "/api/state?minute=480&map_case=summary")["sensor_readings"]
+            self.assertFalse(any(item["sensor_id"] == sensor["id"] for item in readings))
+            call(visitor_a, "/api/sensors/delete", {"id": sensor["id"]})
+            self.assertEqual(call(visitor_a, "/api/workspace")["sensors"], [])
         finally:
             process.terminate()
             try:

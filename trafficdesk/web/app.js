@@ -6,7 +6,7 @@
   const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
   const minutesToTime = (minutes) => `${String(Math.floor(minutes / 60) % 24).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
   const timeToMinutes = (value) => { const [h, m] = String(value || "08:00").split(":").map(Number); return Math.max(0, Math.min(1439, h * 60 + (m || 0))); };
-  const app = {boot:null, map:null, roadsLayer:null, sensorLayer:null, eventLayer:null, measureLayer:null, routeLayer:null, current:null, minute:480, eventId:"", eventsEnabled:localStorage.getItem("trafficdesk.events_enabled")!=="false", mapCase:"managed", mapMetric:"speed", strategyMode:"auto", sessionMode:false, running:false, busy:false, playTimer:null, eventPlacementDraft:null, measurePlacementDraft:null, expandedEvent:null, expandedMeasure:null, selectedEvent:null, selectedStrategy:null, selectedMeasure:null, toastTimer:null};
+  const app = {boot:null, map:null, roadsLayer:null, sensorLayer:null, eventLayer:null, measureLayer:null, routeLayer:null, current:null, minute:480, eventId:"", eventsEnabled:localStorage.getItem("trafficdesk.events_enabled")!=="false", mapCase:"managed", mapMetric:"speed", strategyMode:"auto", sessionMode:false, running:false, busy:false, playTimer:null, eventPlacementDraft:null, measurePlacementDraft:null, expandedEvent:null, expandedMeasure:null, selectedEvent:null, selectedStrategy:null, selectedMeasure:null, selectedRunIds:[], expandedRunIds:[], toastTimer:null};
 
   async function api(url, options = {}) {
     const response = await fetch(url, {headers:{"Content-Type":"application/json"}, ...options});
@@ -29,7 +29,7 @@
   function setScreen(name) {
     $$(".nav-item").forEach((button) => button.classList.toggle("active", button.dataset.screen === name));
     $$(".screen").forEach((section) => section.classList.toggle("active", section.id === `screen-${name}`));
-    const titles = {live:"Lagebild & Simulation", events:"Ereigniskalender", strategies:"Strategien & Maßnahmen"};
+    const titles = {live:"Lagebild & Simulation", sensors:"Sensoren", events:"Ereigniskalender", strategies:"Strategien & Maßnahmen"};
     $("#top-title").textContent = titles[name] || titles.live;
     if (name === "live") setTimeout(() => app.map?.invalidateSize(), 100);
   }
@@ -118,10 +118,23 @@
     for (const sensor of app.boot.detectors) {
       if (!sensor.location) continue;
       if (sensor.type.includes("LSA") && !$("#layer-lsa")?.checked) continue;
-      const color = sensor.type === "Wetterstation" ? "#60a5fa" : sensor.type === "LSA-Status" ? "#f87171" : sensor.type === "Netzwerkmonitor" ? "#c084fc" : "#63d5b0";
-      const marker = L.circleMarker([sensor.location[1], sensor.location[0]], {radius:3.8, color, weight:1.2, fillColor:color, fillOpacity:.9, renderer:L.canvas()});
-      marker.bindTooltip(`${escapeHtml(sensor.id)} · ${escapeHtml(sensor.type)}<br>${escapeHtml(sensor.name)} · Erfassungsbereich ${sensor.capture_m} m<br>${escapeHtml(sensor.measures.join(", "))}<br><small>5-Min.-Intervall · Güte ${sensor.quality} · ${escapeHtml(sensor.status)}</small>`); marker.addTo(app.sensorLayer);
+      const color = sensor.enabled===false ? "#687a78" : sensor.type === "Wetterstation" ? "#60a5fa" : sensor.type === "LSA-Status" ? "#f87171" : sensor.type === "Netzwerkmonitor" ? "#c084fc" : "#63d5b0";
+      const marker = L.circleMarker([sensor.location[1], sensor.location[0]], {radius:7, color, weight:1.5, fillColor:color, fillOpacity:.85, renderer:L.canvas()});
+      marker.bindPopup(`<div class="sensor-popup"><strong>${escapeHtml(sensor.name)}</strong><small>${escapeHtml(sensor.type)} · ${escapeHtml((sensor.measures||[]).join(", "))}</small><label><input type="checkbox" ${sensor.enabled===false?"":"checked"}> Aktiv</label><button type="button">Löschen</button></div>`);
+      marker.on("popupopen",event=>{const popup=event.popup.getElement();popup.querySelector("input").onchange=e=>toggleSensor(sensor.id,e.target.checked);popup.querySelector("button").onclick=()=>deleteSensor(sensor.id);});
+      marker.addTo(app.sensorLayer);
     }
+  }
+  function renderSensorList(){
+    const sensors=app.boot.workspace?.sensors||[];
+    $("#sensor-count").textContent=String(sensors.length);
+    $("#sensor-list").innerHTML=sensors.length?sensors.map(sensor=>`<article class="sensor-card" data-id="${escapeHtml(sensor.id)}"><div><strong>${escapeHtml(sensor.name||sensor.type)}</strong><small>${escapeHtml(sensor.type)} · ${escapeHtml((sensor.measures||[]).join(", "))}</small><small>${sensor.location?`Standort ${Number(sensor.location[1]).toFixed(5)}, ${Number(sensor.location[0]).toFixed(5)}`:"Kein Standort"}</small></div><label><input type="checkbox" ${sensor.enabled===false?"":"checked"}> Aktiv</label><button class="button button-small sensor-show" type="button">Auf Karte</button><button class="button button-small button-danger sensor-delete" type="button">Löschen</button></article>`).join(""):'<div class="empty-note">Noch keine Sensoren platziert. Die Simulationsuhr ist fest integriert.</div>';
+  }
+  async function toggleSensor(id,enabled){
+    try{await api("/api/sensors/toggle",{method:"POST",body:JSON.stringify({id,enabled})});await reloadWorkspace();renderSensors();renderSensorList();await refreshAfterCurrent();showToast(enabled?"Sensor aktiviert":"Sensor deaktiviert");}catch(error){showToast(error.message);renderSensorList();}
+  }
+  async function deleteSensor(id){
+    try{await api("/api/sensors/delete",{method:"POST",body:JSON.stringify({id})});app.map?.closePopup();await reloadWorkspace();renderSensors();renderSensorList();await refreshAfterCurrent();showToast("Sensor gelöscht");}catch(error){showToast(error.message);}
   }
   function updateLegend() {
     const labels = app.mapMetric === "speed" ? [["#ef6260","< 15 km/h"],["#f08b5b","15–25 km/h"],["#d2be6f","25–35 km/h"],["#69cdb1","> 35 km/h"]] : app.mapMetric === "vc" ? [["#69cdb1","< 85 %"],["#d2be6f","85–100 %"],["#f08b5b","100–120 %"],["#ef6260","> 120 %"]] : [["#69cdb1","< 15 m"],["#d2be6f","15–50 m"],["#f08b5b","50–100 m"],["#ef6260","> 100 m"]];
@@ -148,7 +161,7 @@
     $("#source-status").textContent = stats.source_status;
     $("#source-meta").textContent = stats.synthetic ? "Karte: schematisch · Verkehr: synthetisch" : `OSM-Datenstand ${stats.osm_base || "lokaler Auszug"} · Verkehr: synthetisch`;
     $("#network-meta").textContent = `${stats.links.toLocaleString("de-DE")} gerichtete Links · ${stats.nodes.toLocaleString("de-DE")} Knoten`;
-    renderEventList(); renderStrategyList(); renderMeasures(); if (!app.map) initMap(); else renderEventsOnMap(); renderSensors(); renderMeasuresOnMap(); renderRoutes(); refreshEventMini();
+    renderEventList(); renderStrategyList(); renderMeasures(); if (!app.map) initMap(); else renderEventsOnMap(); renderSensors(); renderSensorList(); renderMeasuresOnMap(); renderRoutes(); refreshEventMini();
   }
 
   function formatHourLabel(minute) {
@@ -182,7 +195,7 @@
     $("#time-slider").value = String(Math.floor(app.minute / 5) * 5);
     $("#time-caption").textContent = `${minutesToTime(app.minute)} · ${formatHourLabel(app.minute)}`;
     refreshRoadStyle(); renderKpis(); renderDetections(); refreshEventMini(); renderStrategyControls(); renderEventsOnMap();
-    $("#model-note").textContent = `${app.current.model}. Nachfragegang, Kapazitätsannahmen, Shuttlelinien und Messwerte sind synthetisch; Straßenverläufe stammen aus ${app.boot.network_stats.synthetic ? "einem Beispieldatensatz" : "OpenStreetMap"}.`;
+    $("#model-note").textContent = `${app.current.model}. Nachfragegang, Kapazitätsannahmen, Shuttlelinien und Messwerte sind synthetisch; Straßenverläufe stammen aus ${app.boot.network_stats.synthetic ? "einem Beispieldatensatz" : "OpenStreetMap"}. Die ÖPNV-Auslastung ist ein Modellwert aus Netzbelastung, Tageszeit und Verspätung, keine Fahrgastzählung.`;
   }
 
   function renderKpis() {
@@ -194,6 +207,7 @@
       ["Ø Geschwindigkeit",current.speed,"km/h", "⌁", 1, "speed"],
       ["Reisezeit im Netz",current.travel_time,"Min. je Link", "◷", -1, "travel_time"],
       ["ÖPNV-Angebotswirkung",current.transit_delay,"Min. Verspätung", "↔", -1, "transit_delay"],
+      ["ÖPNV-Auslastung · Modell",current.transit_occupancy,"%", "◫", -1, "transit_occupancy"],
       ["Radverkehr",current.bike_flow,"Rad/h je Zählstelle", "◉", 1, "bike_flow"],
       ["Ø Radgeschwindigkeit",current.bike_speed,"km/h", "↗", 1, "bike_speed"],
     ];
@@ -353,7 +367,7 @@
     return {id:form.elements.id.value || undefined,name:form.elements.name.value.trim(),category:form.elements.category.value,description:form.elements.description.value.trim(),scope:form.elements.scope.value,radius_m:Number(form.elements.radius_m.value),start:timeToMinutes(form.elements.start_time.value),duration:Number(form.elements.duration.value),enabled:form.elements.enabled.checked,effects,observations};
   }
   function savedRuns() {
-    try { const runs=JSON.parse(localStorage.getItem("trafficdesk.runs")||"[]"); return Array.isArray(runs) ? runs : []; }
+    try { const runs=JSON.parse(localStorage.getItem("trafficdesk.runs")||"[]"); return Array.isArray(runs) ? runs.slice(-5) : []; }
     catch { return []; }
   }
   async function saveProjectFile() {
@@ -371,7 +385,8 @@
     pause();
     while (app.busy) await new Promise(resolve=>setTimeout(resolve,30));
     await api("/api/project/import",{method:"POST",body:JSON.stringify(project)});
-    localStorage.setItem("trafficdesk.runs",JSON.stringify(project.comparisons||[]));
+    localStorage.setItem("trafficdesk.runs",JSON.stringify((project.comparisons||[]).slice(-5)));
+    app.selectedRunIds=[];app.expandedRunIds=[];
     app.eventsEnabled=project.settings?.events_enabled!==false;
     localStorage.setItem("trafficdesk.events_enabled",String(app.eventsEnabled));
     app.boot=await api("/api/bootstrap");
@@ -397,7 +412,11 @@
     $("#fullscreen-play").addEventListener("click",()=>togglePlay());
     $("#fullscreen-speed").addEventListener("click",()=>{const x=$("#speed-select");const opts=["1","2","4","8"];x.value=opts[(opts.indexOf(x.value)+1)%opts.length];$("#fullscreen-speed").textContent=x.value+"×";if(app.running){pause();play();}});
     $("#record-scenario").addEventListener("click", recordScenario);
-    $("#compare-scenarios").addEventListener("click", renderScenarioComparison);
+    $("#sensor-add-list").addEventListener("click",beginSensorPlacement);
+    $("#sensor-list").addEventListener("change",event=>{const card=event.target.closest(".sensor-card");if(card&&event.target.matches("input[type=checkbox]"))toggleSensor(card.dataset.id,event.target.checked);});
+    $("#sensor-list").addEventListener("click",event=>{const card=event.target.closest(".sensor-card");if(!card)return;if(event.target.closest(".sensor-delete"))deleteSensor(card.dataset.id);if(event.target.closest(".sensor-show")){const sensor=app.boot.workspace.sensors.find(s=>s.id===card.dataset.id);if(sensor?.location){setScreen("live");app.map.setView([sensor.location[1],sensor.location[0]],Math.max(app.map.getZoom(),15));}}});
+    $("#scenario-comparison").addEventListener("click",handleComparisonClick);
+    $("#chart-dialog-close").addEventListener("click",()=>$("#chart-dialog").close());
     $("#map-style").addEventListener("change", (event) => { Object.values(app.baseLayers || {}).filter(Boolean).forEach((layer) => app.map.removeLayer(layer)); if (app.baseLayers[event.target.value]) app.baseLayers[event.target.value].addTo(app.map).bringToBack(); app.map.invalidateSize(); });
     $("#strategy-auto").addEventListener("click", async () => { app.strategyMode = "auto"; await refreshState(); });
     $("#strategy-toggle").addEventListener("click", async () => { app.strategyMode = app.current?.strategy_active ? "0" : "1"; await refreshState(); });
@@ -447,13 +466,14 @@
   async function recordScenario() {
     const button=$("#record-scenario"), state=app.current;
     if(!state||button.disabled)return;
+    if(savedRuns().length>=5){showToast("Maximal fünf Läufe. Zum Aufzeichnen zuerst einen Lauf löschen.");return;}
     const wasRunning=app.running;
     if(wasRunning)pause();
     button.disabled=true;
     const chosen=app.selectedStrategy||"";
     const strategyArg=app.strategyMode==="auto"?"":`&strategy_id=${encodeURIComponent(chosen)}`;
     const query=`strategy=${app.strategyMode}&events=${app.eventsEnabled?1:0}&map_case=summary${strategyArg}`;
-    const metrics=["flow","utilization","speed","travel_time","transit_delay","bike_flow","bike_speed"];
+    const metrics=["flow","utilization","speed","travel_time","transit_delay","transit_occupancy","bike_flow","bike_speed"];
     try{
       const series=[];
       for(let minute=0;minute<1440;minute+=60){
@@ -462,7 +482,8 @@
         series.push({minute,values:Object.fromEntries(metrics.map(key=>[key,Number(sample.managed[key]||0)]))});
       }
       const row={id:Date.now(),event:(state.active_events||[]).map(x=>x.name).join(", ")||"Basis",strategy:(state.active_strategies||[]).map(x=>x.name).join(", ")||"Keine Strategie",values:state.managed,minute:app.minute,series};
-      const rows=savedRuns();rows.push(row);localStorage.setItem("trafficdesk.runs",JSON.stringify(rows.slice(-12)));
+      const rows=savedRuns();rows.push(row);localStorage.setItem("trafficdesk.runs",JSON.stringify(rows));
+      app.selectedRunIds.unshift(row.id);app.expandedRunIds.unshift(row.id);
       renderScenarioComparison();showToast("Tagesverlauf aufgezeichnet");
     }catch(error){showToast(`Aufzeichnung fehlgeschlagen: ${error.message}`);}
     finally{button.disabled=false;button.textContent="Lauf aufzeichnen";if(wasRunning)play();}
@@ -470,20 +491,34 @@
   function renderScenarioComparison() {
     const rows=savedRuns(), target=$("#scenario-comparison");
     if(!rows.length){target.innerHTML='<span class="empty-note">Noch keine Vergleichsläufe aufgezeichnet.</span>';return;}
-    const colors=["#63d5b0","#6ca9ff","#f5a85c","#c198ff","#f47772","#e4c56f","#79c7e8","#ed9cc0","#9bd275","#d8c8a9","#84afdc","#df9690"];
-    const definitions=[["flow","Verkehrsstärke","Kfz/h"],["utilization","Auslastung","%"],["speed","Ø Geschwindigkeit","km/h"],["travel_time","Reisezeit im Netz","Min./Link"],["transit_delay","ÖPNV-Verspätung","Min."],["bike_flow","Radverkehr","Rad/h je Zählstelle"],["bike_speed","Ø Radgeschwindigkeit","km/h"]];
-    const legend=`<div class="comparison-legend">${rows.map((row,i)=>`<span><i style="background:${colors[i%colors.length]}"></i><b>Lauf ${i+1}</b> ${escapeHtml(row.event)} · ${escapeHtml(row.strategy)}</span>`).join("")}</div>`;
+    app.selectedRunIds=app.selectedRunIds.filter(id=>rows.some(row=>row.id===id));
+    const colors=["#63d5b0","#6ca9ff","#f5a85c","#c198ff","#f47772"];
+    const definitions=[["flow","Verkehrsstärke","Kfz/h"],["utilization","Auslastung","%"],["speed","Ø Geschwindigkeit","km/h"],["travel_time","Reisezeit im Netz","Min./Link"],["transit_delay","ÖPNV-Verspätung","Min."],["transit_occupancy","ÖPNV-Auslastung · Modell","%"],["bike_flow","Radverkehr","Rad/h je Zählstelle"],["bike_speed","Ø Radgeschwindigkeit","km/h"]];
+    const ordered=[...rows].sort((a,b)=>{const ia=app.selectedRunIds.indexOf(a.id),ib=app.selectedRunIds.indexOf(b.id);return (ia<0?100+rows.indexOf(a):ia)-(ib<0?100+rows.indexOf(b):ib)});
+    const legend=`<div class="comparison-legend">${rows.map((row,i)=>`<button type="button" class="run-chip ${app.selectedRunIds.includes(row.id)?"selected":""}" data-run="${row.id}" aria-pressed="${app.selectedRunIds.includes(row.id)}"><i style="background:${colors[i]}"></i><b>Lauf ${i+1}</b> ${escapeHtml(row.event)} · ${escapeHtml(row.strategy)}</button>`).join("")}</div>`;
+    const selected=app.selectedRunIds.map(id=>rows.find(row=>row.id===id)).filter(Boolean);
     const charts=definitions.map(([key,title,unit])=>{
-      const traces=rows.map((row,i)=>({i,points:(row.series||[]).map(p=>[Number(p.minute),Number(p.values?.[key])]).filter(p=>Number.isFinite(p[0])&&Number.isFinite(p[1]))})).filter(trace=>trace.points.length>1);
+      const traces=selected.map(row=>({i:rows.indexOf(row),points:(row.series||[]).map(p=>[Number(p.minute),Number(p.values?.[key])]).filter(p=>Number.isFinite(p[0])&&Number.isFinite(p[1]))})).filter(trace=>trace.points.length>1);
       if(!traces.length)return `<article class="comparison-chart"><h3>${title}</h3><span class="empty-note">Für ältere Momentaufnahmen ist keine Kurve vorhanden.</span></article>`;
       const all=traces.flatMap(trace=>trace.points.map(p=>p[1]));let low=Math.min(...all),high=Math.max(...all);const pad=Math.max((high-low)*.08,Math.abs(high)*.01,.01);low-=pad;high+=pad;
       const x=minute=>42+minute/1380*536,y=value=>127-(value-low)/(high-low)*105;
       const grid=[0,1,2].map(n=>`<line x1="42" x2="578" y1="${22+n*52.5}" y2="${22+n*52.5}" stroke="#34464a" stroke-width="1"/>`).join("");
       const lines=traces.map(({i,points})=>`<polyline fill="none" stroke="${colors[i%colors.length]}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" points="${points.map(([minute,value])=>`${x(minute).toFixed(1)},${y(value).toFixed(1)}`).join(" ")}"/>`).join("");
-      return `<article class="comparison-chart"><h3>${title} <small>${unit}</small></h3><svg viewBox="0 0 600 155" role="img" aria-label="Tagesverlauf ${title}">${grid}${lines}<text x="3" y="27">${high.toFixed(1)}</text><text x="3" y="130">${low.toFixed(1)}</text><text x="42" y="151">00:00</text><text x="172" y="151">06:00</text><text x="310" y="151">12:00</text><text x="449" y="151">18:00</text><text x="549" y="151">23:00</text></svg></article>`;
+      return `<article class="comparison-chart"><div class="comparison-chart-head"><h3>${title} <small>${unit}</small></h3><button class="chart-expand icon-button" type="button" title="Graph vergrößern" aria-label="${title} vergrößern">⤢</button></div><svg viewBox="0 0 600 155" role="img" aria-label="Tagesverlauf ${title}">${grid}${lines}<text x="3" y="27">${high.toFixed(1)}</text><text x="3" y="130">${low.toFixed(1)}</text><text x="42" y="151">00:00</text><text x="172" y="151">06:00</text><text x="310" y="151">12:00</text><text x="449" y="151">18:00</text><text x="549" y="151">23:00</text></svg></article>`;
     }).join("");
-    const snapshot=`<div class="comparison-snapshot"><b>Momentaufnahme zur Aufzeichnung</b>${rows.map((row,i)=>`<span><i style="background:${colors[i%colors.length]}"></i>Lauf ${i+1} · ${minutesToTime(row.minute||0)} · ${Number(row.values?.speed||0).toFixed(1)} km/h · ${Number(row.values?.travel_time||0).toFixed(1)} Min./Link · ${Number(row.values?.bike_flow||0).toFixed(1)} Rad/h</span>`).join("")}</div>`;
-    target.innerHTML=`${legend}<div class="comparison-charts">${charts}</div>${snapshot}`;
+    const details=ordered.map(row=>{const i=rows.indexOf(row),expanded=app.expandedRunIds.includes(row.id);return `<article class="run-detail"><div class="run-detail-head"><button class="run-expand" data-run="${row.id}" type="button" aria-expanded="${expanded}"><i style="background:${colors[i]}"></i><strong>Lauf ${i+1}</strong> ${escapeHtml(row.event)} · ${escapeHtml(row.strategy)} <span>${expanded?"⌃":"⌄"}</span></button><button class="run-csv button button-small" data-run="${row.id}" type="button">↓ CSV</button><button class="run-delete button button-small button-danger" data-run="${row.id}" type="button">Löschen</button></div>${expanded?`<div class="run-detail-body"><p>Aufgezeichnet um ${minutesToTime(row.minute||0)} · ${(row.series||[]).length} Stundenwerte</p>${definitions.map(([key,title,unit])=>`<span>${title}: <b>${Number(row.values?.[key]||0).toLocaleString("de-DE",{maximumFractionDigits:1})} ${unit}</b></span>`).join("")}</div>`:""}</article>`}).join("");
+    target.innerHTML=`${legend}${selected.length?`<div class="comparison-charts">${charts}</div>`:'<p class="empty-note">Läufe oben anklicken, um ihre Kurven gemeinsam anzuzeigen.</p>'}<div class="run-details">${details}</div>`;
+  }
+  function handleComparisonClick(event){
+    const button=event.target.closest("button");if(!button)return;
+    const id=Number(button.dataset.run),rows=savedRuns(),row=rows.find(item=>item.id===id);
+    if(button.classList.contains("chart-expand")){const chart=button.closest(".comparison-chart");$("#chart-dialog-content").innerHTML=chart.outerHTML;$("#chart-dialog").showModal();return;}
+    if(!row)return;
+    if(button.classList.contains("run-chip")){app.selectedRunIds=app.selectedRunIds.includes(id)?app.selectedRunIds.filter(x=>x!==id):[id,...app.selectedRunIds];if(!app.expandedRunIds.includes(id))app.expandedRunIds.unshift(id);}
+    if(button.classList.contains("run-expand")){app.expandedRunIds=app.expandedRunIds.includes(id)?app.expandedRunIds.filter(x=>x!==id):[id,...app.expandedRunIds];}
+    if(button.classList.contains("run-delete")){localStorage.setItem("trafficdesk.runs",JSON.stringify(rows.filter(item=>item.id!==id)));app.selectedRunIds=app.selectedRunIds.filter(x=>x!==id);app.expandedRunIds=app.expandedRunIds.filter(x=>x!==id);showToast("Lauf gelöscht");}
+    if(button.classList.contains("run-csv")){const keys=["flow","utilization","speed","travel_time","transit_delay","transit_occupancy","bike_flow","bike_speed"];const csv=["Uhrzeit;"+keys.join(";"),...(row.series||[]).map(p=>[minutesToTime(p.minute),...keys.map(key=>String(p.values?.[key]??"").replace(".",","))].join(";"))].join("\r\n");const blob=new Blob(["\ufeff",csv],{type:"text/csv;charset=utf-8"});const url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download=`verkehrsmanagement-lauf-${rows.indexOf(row)+1}.csv`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);return;}
+    renderScenarioComparison();
   }
   function togglePlay() { if (app.running) pause(); else play(); }
   function play() {
@@ -508,6 +543,7 @@
       renderBootstrap();
       newEvent();
       await refreshState();
+      renderScenarioComparison();
     } catch (error) { $("#source-status").textContent = error.message; showToast("Server oder Straßennetz nicht verfügbar"); }
   }
   start();
