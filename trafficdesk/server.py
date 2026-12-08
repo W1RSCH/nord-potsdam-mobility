@@ -138,8 +138,8 @@ def _placement_at(scope: str, raw_location) -> dict:
         if not candidates:
             raise ValueError("Im Straßennetz sind keine geeigneten Abschnitte vorhanden.")
         nearest = min(candidates, key=lambda link: MODEL._distance_to(link, location[0], location[1]))
-        midpoint = [sum(point[i] for point in nearest["coords"]) / 2 for i in range(2)]
-        placement.update({"location": midpoint, "edge_id": nearest["id"], "road_name": nearest["name"], "bridge": bool(nearest.get("bridge"))})
+        snapped = list(MODEL._closest_point(nearest, location[0], location[1]))
+        placement.update({"location": snapped, "edge_id": nearest["id"], "road_name": nearest["name"], "bridge": bool(nearest.get("bridge"))})
     return placement
 
 

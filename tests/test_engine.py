@@ -51,6 +51,12 @@ class TrafficModelTests(unittest.TestCase):
         self.assertTrue(selected)
         self.assertTrue(all(next(x for x in self.model.links if x["id"] == link_id).get("bridge") for link_id in selected))
 
+    def test_map_snap_uses_nearest_point_on_segment(self):
+        edge = {"coords": [[13.0, 52.4], [13.02, 52.4]]}
+        point = self.model._closest_point(edge, 13.001, 52.4001)
+        self.assertAlmostEqual(point[0], 13.001, places=5)
+        self.assertAlmostEqual(point[1], 52.4, places=5)
+
     def test_generic_events_combine_their_effects(self):
         event = {"id": "event-a", "name": "Belastung", "scope": "road", "edge_id": self.model.target["id"],
                  "start": 0, "duration": 600, "enabled": True,

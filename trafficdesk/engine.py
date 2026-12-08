@@ -318,10 +318,20 @@ class TrafficModel:
         return selected
 
     @staticmethod
-    def _distance_to(edge: dict[str, Any], lon: float, lat: float) -> float:
+    def _closest_point(edge: dict[str, Any], lon: float, lat: float) -> tuple[float, float]:
         a, b = edge["coords"]
-        x, y = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
-        return (x - lon) ** 2 + (y - lat) ** 2
+        lon_scale = math.cos(math.radians(lat))
+        dx, dy = (b[0] - a[0]) * lon_scale, b[1] - a[1]
+        length_sq = dx * dx + dy * dy
+        if length_sq == 0:
+            return (a[0], a[1])
+        t = max(0.0, min(1.0, ((lon - a[0]) * lon_scale * dx + (lat - a[1]) * dy) / length_sq))
+        return (a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]))
+
+    @classmethod
+    def _distance_to(cls, edge: dict[str, Any], lon: float, lat: float) -> float:
+        x, y = cls._closest_point(edge, lon, lat)
+        return ((x - lon) * math.cos(math.radians(lat))) ** 2 + (y - lat) ** 2
 
     def _time_profile(self, minute: int) -> float:
         hour = minute / 60
