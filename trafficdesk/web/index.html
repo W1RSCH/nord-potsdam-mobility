@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101619">
+  <title>Nord-Potsdam · Verkehrsmanagement</title>
+  <link rel="stylesheet" href="/vendor/leaflet.css">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">VM</div>
+        <div><strong>Verkehrsraum</strong><small>Planungsarbeitsplatz</small></div><button id="sidebar-close" class="icon-button" type="button" title="Seitenleiste schließen">☰</button>
+      </div>
+      <div class="project-chip"><span class="live-dot"></span> NORD-POTSDAM <span class="chip-muted">· DEMO</span></div>
+      <nav class="main-nav" aria-label="Arbeitsbereiche">
+        <button class="nav-item active" data-screen="live"><span class="nav-icon">◉</span><span>Lagebild</span><span class="nav-count" id="active-event-count">0</span></button>
+        <div class="nav-event-row"><button class="nav-item" data-screen="events"><span class="nav-icon">⌁</span><span>Ereignisse</span></button><label class="event-master-switch" title="Alle Ereignisse in der Simulation ein- oder ausschalten"><input id="events-enabled" type="checkbox" checked aria-label="Alle Ereignisse aktivieren"><span></span></label></div>
+        <button class="nav-item" data-screen="strategies"><span class="nav-icon">◈</span><span>Strategien &amp; Maßnahmen</span></button>
+      </nav>
+      <div class="side-divider"></div>
+      <div class="side-heading">LAYER</div><div class="sidebar-layers"><label><input id="layer-lsa" type="checkbox" checked> LSA-Anlagen</label><details open><summary>ÖPNV</summary><label><input id="layer-sbahn" type="checkbox" checked> S-Bahn</label><label><input id="layer-regional" type="checkbox" checked> R-Bahn</label><label><input id="layer-tram" type="checkbox" checked> Tram</label><label><input id="layer-bus" type="checkbox" checked> Bus</label></details></div>
+      <div class="side-heading">STRATEGIEN</div><div id="sidebar-strategies" class="sidebar-strategies"></div>
+      <div class="event-mini" id="event-mini"></div>
+      <div class="side-divider"></div>
+      <div class="side-heading row-between"><span>DETEKTIONSMELDUNGEN</span><span class="tiny-pill" id="detection-count">0</span></div>
+      <div id="detection-list" class="detection-list"><div class="empty-note">Noch keine Meldung zum aktuellen Zeitpunkt.</div></div>
+      <div class="sidebar-bottom">
+        <div class="source-card"><div class="source-heading"><span class="source-icon">⌖</span> Datenstatus</div><div class="source-text" id="source-status">Netz wird geladen …</div><div class="source-meta" id="source-meta">Simulation · synthetische Nachfrage</div></div>
+        <div class="sidebar-footer"><span class="keyboard-hint">Hausübung 2</span><span>Lokaler Betrieb</span></div>
+      </div>
+    </aside>
+
+    <main class="main-area"><button id="sidebar-reopen" class="icon-button" type="button" title="Seitenleiste öffnen">☰</button>
+      <header class="topbar">
+        <div class="page-title"><div class="crumb">VERKEHRSMANAGEMENT <span>/</span> NORD-POTSDAM</div><h1 id="top-title">Lagebild &amp; Simulation</h1></div>
+        <div class="top-actions">
+          <div class="sim-status"><span class="live-dot"></span><span>SIMULATION</span><b id="sim-time-label">08:00</b></div>
+          <div class="project-actions" aria-label="Projektdatei"><button class="button button-small" id="project-save" type="button">↓ Projekt speichern</button><button class="button button-small" id="project-load" type="button">↑ Datei laden</button><input id="project-file" type="file" accept=".json,application/json" hidden></div>
+          <div class="strategy-controls" id="strategy-controls" aria-label="Strategieaktivierung">
+            <span id="strategy-status" class="strategy-status">Automatik wartet</span>
+            <button class="button button-quiet" id="strategy-auto" type="button">Auto</button>
+            <button class="button button-small" id="strategy-toggle" type="button">Strategie aktivieren</button>
+          </div>
+          <button class="button button-quiet" id="reset-button" title="Simulation auf 00:00 zurücksetzen">↺ <span>Zurücksetzen</span></button>
+          <button class="button button-primary" id="play-button">▶ <span>Abspielen</span></button>
+        </div>
+      </header>
+
+      <section id="screen-live" class="screen active">
+        <div class="map-toolbar">
+          <div class="map-title"><span class="map-pulse"></span><div><strong>Nord-Potsdam · Straßennetz</strong><small id="network-meta">Verbindungen werden geladen</small></div></div>
+          <div class="map-tools">
+            <label class="compact-field"><span>Kartenstil</span><select id="map-style" class="compact-select"><option value="minimal">Minimal</option><option value="classic">Klassisch</option><option value="satellite">Satellit</option></select></label>
+            <label class="compact-field"><span>Fokus</span><select id="map-metric" class="compact-select"><option value="speed">Geschwindigkeit</option><option value="vc">Auslastung</option><option value="queue">Rückstau</option></select></label>
+            <button id="sensor-toggle" class="icon-button active" title="Sensoren ein-/ausblenden">⌖</button>
+            <button id="map-fullscreen" class="icon-button" type="button" title="Karte im Vollbild">⛶</button>
+            <button id="add-map-event" class="button button-small">＋ Platzierung</button>
+            <button id="add-sensor" class="button button-small">＋ Sensor</button>
+          </div>
+        </div>
+        <div class="map-wrap">
+          <div id="map" aria-label="Interaktive Karte des Straßennetzes"></div>
+          <div id="fullscreen-clock" class="fullscreen-clock">08:00</div><div id="fullscreen-controls" class="fullscreen-controls"><button id="fullscreen-play" type="button">▶</button><button id="fullscreen-speed" type="button">1×</button></div>
+          <div class="map-hint" id="map-hint">Karte anklicken, um den Ort eines neuen Ereignisses festzulegen</div>
+          <div class="map-legend" id="map-legend"></div>
+          <div class="map-attribution-note">OSM-Straßengeometrie · Kapazitäten und Verkehrslage simuliert</div>
+        </div>
+
+        <div class="timeline-panel">
+          <div class="timeline-head"><div><span class="panel-kicker">BEISPIELTAG</span><strong id="time-caption">08:00 · Morgendliche Hauptverkehrszeit</strong></div><div class="timeline-controls"><label>Tempo <select id="speed-select"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option></select></label><span class="time-label">00:00</span><input id="time-slider" type="range" min="0" max="1435" step="5" value="480" aria-label="Simulationszeit"><span class="time-label">24:00</span></div></div>
+          <div class="dayparts"><span>Schwachverkehr</span><span>HVZ morgens</span><span>Normalverkehr</span><span>HVZ nachmittags</span><span>Abend</span></div>
+        </div>
+        <section class="kpi-section">
+          <div class="kpi-header"><div><span class="panel-kicker">SITUATIONSVERGLEICH</span><h2>Wirkung zur aktuellen Simulationszeit</h2></div><div class="synthetic-label"><span class="synthetic-dot"></span> Alle Werte sind Simulationsergebnisse</div></div>
+          <div id="kpi-grid" class="kpi-grid"></div>
+          <div class="scenario-tools card"><span>Aktuelle Strategiekonstellation</span><button id="record-scenario" class="button button-small">Lauf aufzeichnen</button><button id="compare-scenarios" class="button button-small">Vergleich anzeigen</button><div id="scenario-comparison" class="scenario-comparison"></div></div>
+        </section>
+        <div class="model-note" id="model-note">Modell: vereinfachtes Link- und Knotenmodell mit Rückstauausbreitung. Tagesgang und Sensorwerte sind synthetisch.</div>
+      </section>
+
+      <section id="screen-events" class="screen">
+        <div class="section-intro"><div><span class="panel-kicker">EREIGNISMANAGEMENT · MARZ FB 6</span><h2>Ereigniskalender</h2><p>Ereignistypen definieren Wirkungen. Lokale Typen können mehrfach auf der Karte platziert werden.</p></div><button id="new-event" class="button button-primary">＋ Ereignistyp</button></div>
+        <div class="workspace-grid"><div class="card list-card"><div class="card-heading"><div><strong>Ereignistypen und Platzierungen</strong><small id="event-count-label">0 Einträge</small></div><span class="badge-soft">Szenarioentwurf</span></div><div id="event-list" class="event-list"></div></div>
+          <form id="event-form" class="card editor-card"><div class="card-heading"><div><strong id="event-form-title">Ereignistyp bearbeiten</strong><small>Wirkung und Standardzeit; lokale Orte links hinzufügen</small></div></div><input type="hidden" name="id"><div class="form-grid">
+            <label class="span-2">Bezeichnung<input name="name" required maxlength="120" placeholder="z. B. Fahrstreifensperrung"></label>
+            <label>Kategorie<select name="category"><option>Unplanbar</option><option>Teilweise planbar</option><option>Planbar</option></select></label>
+            <label>Wirkungsgebiet<select name="scope"><option value="area">Ganz Nord-Potsdam</option><option value="radius">Punkt mit Radius</option><option value="road">Straßenabschnitt</option><option value="bridge">Brücke</option></select></label>
+            <label class="span-2">Beschreibung (optional)<textarea name="description" rows="2" maxlength="500" placeholder="z. B. Konzert oder Eisglätte"></textarea></label>
+            <label>Beginn<input name="start_time" type="time" value="08:00"></label><label>Dauer (Min.)<input name="duration" type="number" min="5" max="1440" step="5" value="60"></label>
+            <label class="checkbox-label span-2"><input name="enabled" type="checkbox" checked> Ereignistyp in der Simulation aktiv</label>
+            <div class="event-impact-hint">Bei einem lokalen Wirkungsgebiet nach dem Speichern links „Platzierung hinzufügen“ wählen. Jede Platzierung hat eine eigene Zeit und einen eigenen Schalter.</div>
+            <label id="event-radius-field">Radius (m)<input name="radius_m" type="number" min="100" max="10000" step="100" value="500"></label>
+            <div class="event-impact-heading">Verkehrliche Auswirkungen</div>
+            <label>Gesperrte Fahrstreifen<select name="lanes_closed"><option value="0">Keine</option><option value="1">Ein Fahrstreifen</option><option value="2">Zwei Fahrstreifen</option><option value="all">Alle Fahrstreifen</option></select></label>
+            <label>Geschwindigkeit (%)<input name="speed_pct" type="number" min="-95" max="100" step="1" value="0"></label>
+            <label>Kapazität (%)<input name="capacity_pct" type="number" min="-95" max="100" step="1" value="0"></label>
+            <label>Kfz-Nachfrage (%)<input name="demand_pct" type="number" min="-90" max="200" step="1" value="0"></label>
+            <label>ÖPNV-Verspätung (Min.)<input name="transit_delay_min" type="number" min="0" max="30" step="0.5" value="0"></label>
+            <label>Radverkehrsmenge (%)<input name="bike_flow_pct" type="number" min="-90" max="200" step="1" value="0"></label>
+            <label>Radgeschwindigkeit (%)<input name="bike_speed_pct" type="number" min="-90" max="100" step="1" value="0"></label>
+            <div class="event-impact-hint">Prozentwerte ändern die Grundwerte im gewählten Wirkungsgebiet. Null bedeutet keine Änderung.</div>
+            <div class="event-impact-heading">Sensorwerte im Ereignis</div>
+            <label>Temperatur (°C, optional)<input name="temperature_c" type="number" min="-40" max="50" step="0.1" placeholder="Unverändert"></label>
+            <label>Niederschlag (mm/h, optional)<input name="precipitation_mm_h" type="number" min="0" max="100" step="0.1" placeholder="Unverändert"></label>
+            <label>Fahrbahnzustand<select name="road_state"><option value="">Unverändert</option><option value="0">Frei</option><option value="1">Glatt</option></select></label>
+            <label>LSA-Status<select name="lsa_status"><option value="">Unverändert</option><option value="1">In Betrieb</option><option value="0">Ausfall</option></select></label>
+            <label>Kommunikationsstatus<select name="communication_status"><option value="">Unverändert</option><option value="1">Verfügbar</option><option value="0">Ausfall</option></select></label>
+          </div><div class="form-actions"><button type="button" id="delete-event" class="button button-danger hidden">Löschen</button><span class="form-spacer"></span><button type="submit" class="button button-primary">Speichern</button></div></form></div>
+        <div class="card info-card"><strong>Automatische Detektion</strong><p>Regeln werten synthetische Messreihen aus. Übernommene Detektionsmeldungen erscheinen als Simulationszustand mit Verfahren, Ergebnisgüte und Verfahrensgüte. Eine regionale Kommunikationsanomalie wird als Verdacht dargestellt und beweist keinen Angriff.</p></div>
+      </section>
+
+      <section id="screen-strategies" class="screen">
+        <div class="section-intro"><div><span class="panel-kicker">SITUATIONSBEWERTUNG · MARZ FB 7–10</span><h2>Strategien und Maßnahmen</h2><p>Maßnahmenkategorien beschreiben Zielzustände; konkrete Maßnahmen werden technischen Systemen zugeordnet.</p></div><button id="new-strategy" class="button button-primary">＋ Strategie anlegen</button></div>
+        <div class="card measure-card"><div class="card-heading"><div><strong>Maßnahmenkatalog</strong><small>Maßnahmen aus der Präsentation · Kategorie und Wirkung</small></div><button id="new-measure" class="button button-small button-quiet">＋ Maßnahme</button></div><div id="measure-list" class="measure-grid"></div></div>
+        <div class="strategy-layout"><div class="card list-card"><div class="card-heading"><div><strong>Strategien</strong><small>Auslöser, Priorität und Maßnahmenbündel</small></div></div><div id="strategy-list" class="strategy-list"></div></div>
+          <form id="strategy-form" class="card editor-card"><div class="card-heading"><div><strong id="strategy-form-title">Strategie bearbeiten</strong><small>Aktivierung und Wirkungsannahmen</small></div></div><input name="id" type="hidden"><div class="form-grid">
+            <label class="span-2">Name<input name="name" required maxlength="140"></label><label>Priorität<input name="priority" type="number" min="1" max="10" value="3"></label><div class="field-hint">Reagiert auf Sensorwerte, wenn der Schalter links aktiviert ist.<input name="automatic" type="checkbox" hidden></div>
+            <label class="span-2">Beschreibung<textarea name="description" rows="2" maxlength="1000"></textarea></label>
+            <div class="span-2 condition-builder"><div class="condition-heading"><strong>Auslösebedingungen</strong><select id="activation-logic"><option>AND</option><option>OR</option></select><button type="button" class="button button-small" id="add-activation-rule">＋ Bedingung</button></div><div id="activation-rules"></div></div>
+            <div class="span-2 condition-builder"><div class="condition-heading"><strong>Deaktivierungsbedingungen</strong><select id="deactivation-logic"><option>AND</option><option>OR</option></select><button type="button" class="button button-small" id="add-deactivation-rule">＋ Bedingung</button></div><div id="deactivation-rules"></div></div>
+            <label class="span-2">Erwartete Wirkung<textarea name="expected_effect" rows="2" maxlength="500"></textarea></label>
+            <fieldset class="span-2 measure-picker"><legend>Maßnahmen aus Katalog</legend><div class="measure-add-row"><select id="measure-add-select"></select><button type="button" class="button button-small" id="add-strategy-measure">＋ Maßnahme</button></div><div id="strategy-measures"></div></fieldset>
+            <div class="span-2 conflict-note" id="conflict-note">Maßnahmenabgleich (FB 10) prüft räumliche Überlappungen.</div>
+          </div><div class="form-actions"><button type="button" id="delete-strategy" class="button button-danger hidden">Löschen</button><span class="form-spacer"></span><button type="submit" class="button button-primary">Strategie speichern</button></div></form></div>
+      </section>
+      <div id="toast" class="toast" role="status" aria-live="polite"></div>
+      <dialog id="sensor-dialog" class="sensor-dialog"><form method="dialog"><strong>Sensor hinzufügen</strong><p>Typ wählen, dann den Standort auf der Karte anklicken.</p><select id="sensor-type-select"></select><div><button class="button button-quiet" value="cancel">Abbrechen</button><button class="button button-primary" id="sensor-place-confirm" value="place">Standort wählen</button></div></form></dialog>
+      <dialog id="event-place-dialog" class="sensor-dialog"><form method="dialog"><strong>Ereignis platzieren</strong><p>Gespeicherten lokalen Ereignistyp wählen, dann die Karte anklicken.</p><select id="event-place-select"></select><div><button class="button button-quiet" value="cancel">Abbrechen</button><button class="button button-primary" id="event-place-confirm" value="place">Karte wählen</button></div></form></dialog>
+      <dialog id="measure-dialog" class="measure-dialog"><form id="measure-form"><h2 id="measure-form-title">Maßnahme bearbeiten</h2><input name="id" type="hidden"><div class="form-grid">
+        <label class="span-2">Bezeichnung<input name="name" required maxlength="140"></label>
+        <label>Kategorie<select name="category"><option>Leistungsfähigkeit erhöhen</option><option>Routenwahl beeinflussen</option><option>Zufluss reduzieren</option><option>Verkehrsmittelwahl beeinflussen</option><option>ÖPNV-Betrieb</option><option>Sicherer Straßenbetrieb</option><option>Information und Warnung</option><option>Störungsmanagement</option></select></label>
+        <label>Einsatzort<select name="scope"><option value="area">Ganz Nord-Potsdam</option><option value="road">Straßenabschnitt</option><option value="radius">Punkt mit Radius</option><option value="bridge">Brücke</option><option value="lsa">LSA-Knotenpunkt</option></select></label>
+        <label class="span-2">Technisches System<input name="system" maxlength="120" placeholder="z. B. LSA / Wegweisung"></label>
+        <label class="span-2">Beschreibung der Maßnahme<textarea name="effect" rows="2" maxlength="500"></textarea></label>
+        <label class="checkbox-label span-2"><input name="enabled" type="checkbox" checked> Maßnahme verfügbar</label>
+        <label id="measure-radius-field" class="hidden">Radius (m)<input name="radius_m" type="number" min="100" max="10000" step="100" value="300"></label>
+        <div class="event-impact-heading">Simulierte Wirkung</div>
+        <label>Kfz-Nachfrage (%)<input name="demand_pct" type="number" min="-90" max="200" step="1" value="0"></label>
+        <label>Kapazität (%)<input name="capacity_pct" type="number" min="-95" max="200" step="1" value="0"></label>
+        <label>Geschwindigkeit (%)<input name="speed_pct" type="number" min="-95" max="100" step="1" value="0"></label>
+        <label>ÖPNV-Verspätung (%)<input name="transit_delay_pct" type="number" min="-90" max="100" step="1" value="0"></label>
+        <label>Radgeschwindigkeit (%)<input name="bike_speed_pct" type="number" min="-90" max="100" step="1" value="0"></label>
+        <div class="event-impact-hint">Negative Werte senken, positive erhöhen den jeweiligen Modellwert. Lokale Maßnahmen erhalten nach dem Speichern Kartenplatzierungen.</div>
+      </div><div class="form-actions"><button type="button" class="button button-danger hidden" id="measure-delete">Löschen</button><span class="form-spacer"></span><button type="button" class="button button-quiet" id="measure-cancel">Abbrechen</button><button type="submit" class="button button-primary">Speichern</button></div></form></dialog>
+    </main>
+  </div>
+  <script src="/vendor/leaflet.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

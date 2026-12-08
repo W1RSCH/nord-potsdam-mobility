@@ -1,0 +1,892 @@
+{
+  "format": "trafficdesk-project",
+  "version": 1,
+  "name": "Nord-Potsdam – Projektbeispiel mit Ereignistypen und Maßnahmen",
+  "workspace": {
+    "events": [
+      {
+        "id": "evt-snow",
+        "name": "Frost, Schnee und Eisglätte in Nord-Potsdam",
+        "description": "Gebietsweite synthetische Wetterlage: Frost, Niederschlag und glatte Fahrbahn",
+        "category": "Unplanbar",
+        "scope": "area",
+        "start": 390,
+        "duration": 300,
+        "enabled": true,
+        "effects": {
+          "lanes_closed": "0",
+          "speed_pct": -33,
+          "capacity_pct": -39,
+          "demand_pct": 0,
+          "transit_delay_min": 2,
+          "bike_flow_pct": -45,
+          "bike_speed_pct": -28
+        },
+        "observations": {
+          "temperature_c": -1.7,
+          "precipitation_mm_h": 1.8,
+          "road_state": 1
+        },
+        "placements": []
+      },
+      {
+        "id": "evt-jam",
+        "name": "Spontane Staubildung",
+        "description": "Synthetische Nachfrageüberschreitung auf einem stark belasteten Abschnitt",
+        "category": "Unplanbar",
+        "scope": "road",
+        "start": 465,
+        "duration": 100,
+        "enabled": true,
+        "effects": {
+          "lanes_closed": "0",
+          "speed_pct": -35,
+          "capacity_pct": -30,
+          "demand_pct": 90,
+          "transit_delay_min": 1,
+          "bike_flow_pct": 0,
+          "bike_speed_pct": 0
+        },
+        "observations": {},
+        "placements": [
+          {
+            "location": [
+              13.0719297,
+              52.401832600000006
+            ],
+            "edge_id": "w709355270-0",
+            "id": "place-evt-jam-1",
+            "enabled": true,
+            "start": 465,
+            "duration": 100
+          }
+        ]
+      },
+      {
+        "id": "evt-lsa",
+        "name": "Ausfall einer LSA",
+        "description": "Synthetischer Ausfall des Signalstatus / Heartbeats",
+        "category": "Unplanbar",
+        "scope": "radius",
+        "start": 630,
+        "duration": 75,
+        "enabled": true,
+        "effects": {
+          "lanes_closed": "0",
+          "speed_pct": -40,
+          "capacity_pct": -58,
+          "demand_pct": 20,
+          "transit_delay_min": 5,
+          "bike_flow_pct": 0,
+          "bike_speed_pct": 0
+        },
+        "observations": {
+          "lsa_status": 0
+        },
+        "radius_m": 400,
+        "placements": [
+          {
+            "location": [
+              13.0710476,
+              52.4035737
+            ],
+            "id": "place-evt-lsa-1",
+            "enabled": true,
+            "start": 630,
+            "duration": 75
+          }
+        ]
+      },
+      {
+        "id": "evt-hybrid",
+        "name": "Regionaler Kommunikationsausfall",
+        "description": "Defensiver Simulationszustand mit mehreren LSA- und Kommunikationsausfällen",
+        "category": "Unplanbar",
+        "scope": "radius",
+        "start": 720,
+        "duration": 120,
+        "enabled": true,
+        "effects": {
+          "lanes_closed": "0",
+          "speed_pct": -34,
+          "capacity_pct": -56,
+          "demand_pct": 18,
+          "transit_delay_min": 6,
+          "bike_flow_pct": 0,
+          "bike_speed_pct": 0
+        },
+        "observations": {
+          "lsa_status": 0,
+          "communication_status": 0
+        },
+        "radius_m": 1800,
+        "placements": [
+          {
+            "location": [
+              13.0710476,
+              52.4035737
+            ],
+            "id": "place-evt-hybrid-1",
+            "enabled": true,
+            "start": 720,
+            "duration": 120
+          }
+        ]
+      },
+      {
+        "id": "evt-bridge",
+        "name": "Brückensperre",
+        "description": "Synthetische Vollsperrung eines OSM-Brückenabschnitts",
+        "category": "Unplanbar",
+        "scope": "bridge",
+        "start": 540,
+        "duration": 120,
+        "enabled": true,
+        "effects": {
+          "lanes_closed": "all",
+          "speed_pct": -90,
+          "capacity_pct": 0,
+          "demand_pct": 0,
+          "transit_delay_min": 4,
+          "bike_flow_pct": -14,
+          "bike_speed_pct": -10
+        },
+        "observations": {},
+        "placements": [
+          {
+            "location": [
+              13.18410625,
+              52.39930635
+            ],
+            "edge_id": "w4469685-0",
+            "id": "place-evt-bridge-1",
+            "enabled": true,
+            "start": 540,
+            "duration": 120
+          }
+        ]
+      }
+    ],
+    "measures": [
+      {
+        "id": "m-winter",
+        "name": "Winterdienst auf Hauptkorridoren priorisieren",
+        "category": "Leistungsfähigkeit erhöhen",
+        "system": "Winterdienst / Betriebsführung",
+        "effect": "Mindert die modellierte Kapazitäts- und Geschwindigkeitsreduktion bei Glätte.",
+        "enabled": true,
+        "conflict_group": "road-speed",
+        "scope": "area",
+        "effects": {
+          "demand_pct": 0.0,
+          "capacity_pct": 19.0,
+          "speed_pct": 16.0,
+          "transit_delay_pct": 0.0,
+          "bike_speed_pct": 8.0
+        },
+        "placements": []
+      },
+      {
+        "id": "m-weather-info",
+        "name": "Warnung und ÖPNV-Information ausgeben",
+        "category": "Verkehrsmittelwahl beeinflussen",
+        "system": "Verkehrs- und Fahrgastinformation",
+        "effect": "Senkt Nachfrage auf betroffenen Abschnitten geringfügig; bildet keine reale Fahrgastreaktion ab.",
+        "enabled": true,
+        "conflict_group": "information",
+        "scope": "area",
+        "effects": {
+          "demand_pct": -3.0,
+          "capacity_pct": 0.0,
+          "speed_pct": 0.0,
+          "transit_delay_pct": -4.0,
+          "bike_speed_pct": 0.0
+        },
+        "placements": []
+      },
+      {
+        "id": "m-route",
+        "name": "Alternativroute empfehlen",
+        "category": "Routenwahl beeinflussen",
+        "system": "Navigations- und Wegweisungssysteme",
+        "effect": "Verlagert einen Teil der Zuflüsse; Alternativkorridore werden auf Mehrbelastung geprüft.",
+        "enabled": true,
+        "conflict_group": "routing",
+        "scope": "area",
+        "effects": {
+          "demand_pct": -10.0,
+          "capacity_pct": 0.0,
+          "speed_pct": 0.0,
+          "transit_delay_pct": 0.0,
+          "bike_speed_pct": 0.0
+        },
+        "placements": []
+      },
+      {
+        "id": "m-manual",
+        "name": "Manuelle Verkehrsregelung vorbereiten",
+        "category": "Leistungsfähigkeit erhöhen",
+        "system": "Betriebspersonal / Einsatzleitung",
+        "effect": "Reduziert im Modell die Kapazitätsminderung einer einzelnen Signalanlage.",
+        "enabled": true,
+        "conflict_group": "junction-control",
+        "scope": "lsa",
+        "effects": {
+          "demand_pct": 0.0,
+          "capacity_pct": 14.0,
+          "speed_pct": 8.0,
+          "transit_delay_pct": 0.0,
+          "bike_speed_pct": 0.0
+        },
+        "placements": [
+          {
+            "id": "place-m-manual-1",
+            "enabled": true,
+            "location": [
+              13.0719023,
+              52.4041941
+            ],
+            "node_id": "81368097",
+            "road_name": "LSA-Knotenpunkt"
+          }
+        ]
+      },
+      {
+        "id": "m-transit",
+        "name": "ÖPNV-Korridor priorisieren und informieren",
+        "category": "Verlagerung / ÖPNV-Bevorrechtigung",
+        "system": "ÖPNV-Betrieb / Fahrgastinformation",
+        "effect": "Reduziert die synthetische Angebotsbeeinträchtigung; keine Fahrgastzahlen vorhanden.",
+        "enabled": true,
+        "conflict_group": "transit",
+        "scope": "area",
+        "effects": {
+          "demand_pct": 0.0,
+          "capacity_pct": 0.0,
+          "speed_pct": 0.0,
+          "transit_delay_pct": -16.0,
+          "bike_speed_pct": 0.0
+        },
+        "placements": []
+      },
+      {
+        "id": "m-flow",
+        "name": "Zufluss vor betroffenen Knoten begrenzen",
+        "category": "Zufluss reduzieren",
+        "system": "LSA / Zufahrtsmanagement",
+        "effect": "Dämpft die Zuflüsse und modellierte Rückstaubildung vor dem Engpass.",
+        "enabled": true,
+        "conflict_group": "junction-control",
+        "scope": "lsa",
+        "effects": {
+          "demand_pct": -8.0,
+          "capacity_pct": 4.0,
+          "speed_pct": 0.0,
+          "transit_delay_pct": 0.0,
+          "bike_speed_pct": 0.0
+        },
+        "placements": [
+          {
+            "id": "place-m-flow-1",
+            "enabled": true,
+            "location": [
+              13.0719023,
+              52.4041941
+            ],
+            "node_id": "81368097",
+            "road_name": "LSA-Knotenpunkt"
+          }
+        ]
+      },
+      {
+        "id": "m-bridge-detour",
+        "name": "Brückenumleitung und Vorwegweisung",
+        "category": "Baustellen- und Ereignismanagement",
+        "system": "Wegweisung / Navigation",
+        "effect": "Verweist Verkehr vor der Brücke auf eine Ausweichroute.",
+        "enabled": true,
+        "conflict_group": "routing",
+        "scope": "road",
+        "effects": {
+          "demand_pct": -16.0,
+          "capacity_pct": 0.0,
+          "speed_pct": 0.0,
+          "transit_delay_pct": 0.0,
+          "bike_speed_pct": 0.0
+        },
+        "placements": [
+          {
+            "id": "place-m-bridge-detour-1",
+            "enabled": true,
+            "location": [
+              13.1831681,
+              52.398774450000005
+            ],
+            "edge_id": "w4402330-0",
+            "road_name": "Straße ohne Namen"
+          }
+        ]
+      },
+      {
+        "id": "m-lsa-adaptive",
+        "name": "Intelligente LSA-Steuerung",
+        "category": "Verkehrssteuerung",
+        "system": "LSA-Steuergerät",
+        "effect": "Priorisiert verträgliche Signalprogramme am betroffenen Knoten.",
+        "enabled": true,
+        "conflict_group": "junction-control",
+        "scope": "lsa",
+        "effects": {
+          "demand_pct": 0.0,
+          "capacity_pct": 13.0,
+          "speed_pct": 6.0,
+          "transit_delay_pct": -7.0,
+          "bike_speed_pct": 0.0
+        },
+        "placements": [
+          {
+            "id": "place-m-lsa-adaptive-1",
+            "enabled": true,
+            "location": [
+              13.0719023,
+              52.4041941
+            ],
+            "node_id": "81368097",
+            "road_name": "LSA-Knotenpunkt"
+          }
+        ]
+      },
+      {
+        "id": "m-crisis-info",
+        "name": "Lageinformation und Krisenkommunikation",
+        "category": "Krisenmanagement / Information",
+        "system": "Verkehrsmanagementzentrale",
+        "effect": "Veröffentlicht Lage und sichere Alternativen; keine reale Kommunikation wird ausgelöst.",
+        "enabled": true,
+        "conflict_group": "information",
+        "scope": "area",
+        "effects": {
+          "demand_pct": -3.0,
+          "capacity_pct": 0.0,
+          "speed_pct": 0.0,
+          "transit_delay_pct": 0.0,
+          "bike_speed_pct": 0.0
+        },
+        "placements": []
+      },
+      {
+        "id": "m-speed-winter",
+        "name": "Tempolimit bei Glätte",
+        "category": "Sicherer Straßenbetrieb",
+        "system": "Verkehrszeichen / Information",
+        "effect": "Senkt das Zieltempo bei Frost um 12 %.",
+        "enabled": true,
+        "scope": "area",
+        "effects": {
+          "demand_pct": 0.0,
+          "capacity_pct": 0.0,
+          "speed_pct": -12.0,
+          "transit_delay_pct": 0.0,
+          "bike_speed_pct": -8.0
+        },
+        "placements": []
+      },
+      {
+        "id": "m-lsa-peak",
+        "name": "Freigabezeiten an Lastrichtung anpassen",
+        "category": "Knotensteuerung",
+        "system": "LSA",
+        "effect": "Erhöht die nutzbare Knotenleistung in den Pendlerzeiten.",
+        "enabled": true,
+        "scope": "lsa",
+        "effects": {
+          "demand_pct": 0.0,
+          "capacity_pct": 11.0,
+          "speed_pct": 4.0,
+          "transit_delay_pct": 0.0,
+          "bike_speed_pct": 0.0
+        },
+        "placements": [
+          {
+            "id": "place-m-lsa-peak-1",
+            "enabled": true,
+            "location": [
+              13.0719023,
+              52.4041941
+            ],
+            "node_id": "81368097",
+            "road_name": "LSA-Knotenpunkt"
+          }
+        ]
+      },
+      {
+        "id": "m-transit-priority",
+        "name": "ÖPNV-Bevorrechtigung an LSA",
+        "category": "ÖPNV-Betrieb",
+        "system": "LSA / Bus",
+        "effect": "Senkt modellierte ÖPNV-Verspätung; geringe Kfz-Kapazitätswirkung.",
+        "enabled": true,
+        "scope": "lsa",
+        "effects": {
+          "demand_pct": 0.0,
+          "capacity_pct": -2.0,
+          "speed_pct": 0.0,
+          "transit_delay_pct": -24.0,
+          "bike_speed_pct": 0.0
+        },
+        "placements": [
+          {
+            "id": "place-m-transit-priority-1",
+            "enabled": true,
+            "location": [
+              13.0719023,
+              52.4041941
+            ],
+            "node_id": "81368097",
+            "road_name": "LSA-Knotenpunkt"
+          }
+        ]
+      },
+      {
+        "id": "m-no-parking",
+        "name": "Temporäres Halteverbot auf Ausweichroute",
+        "category": "Brücken- und Umleitungsmanagement",
+        "system": "Verkehrszeichen",
+        "effect": "Erhöht die Kapazität einer Ausweichstrecke.",
+        "enabled": true,
+        "scope": "road",
+        "effects": {
+          "demand_pct": 0.0,
+          "capacity_pct": 8.0,
+          "speed_pct": 0.0,
+          "transit_delay_pct": 0.0,
+          "bike_speed_pct": 0.0
+        },
+        "placements": [
+          {
+            "id": "place-m-no-parking-1",
+            "enabled": true,
+            "location": [
+              13.0719297,
+              52.401832600000006
+            ],
+            "edge_id": "w709355270-0",
+            "road_name": "Nuthestraße"
+          }
+        ]
+      },
+      {
+        "id": "m-truck-diversion",
+        "name": "Lkw-Durchfahrtsverbot und großräumige Umleitung",
+        "category": "Brücken- und Umleitungsmanagement",
+        "system": "Wegweisung / Verkehrszeichen",
+        "effect": "Verringert den Schwerverkehrszufluss im Sperrgebiet.",
+        "enabled": true,
+        "scope": "area",
+        "effects": {
+          "demand_pct": -7.0,
+          "capacity_pct": 0.0,
+          "speed_pct": 0.0,
+          "transit_delay_pct": 0.0,
+          "bike_speed_pct": 0.0
+        },
+        "placements": []
+      },
+      {
+        "id": "m-gate",
+        "name": "Pförtnerampel zur Zuflussdosierung",
+        "category": "Zuflusssteuerung",
+        "system": "LSA",
+        "effect": "Dämpft die Nachfrage vor dem Engpass.",
+        "enabled": true,
+        "scope": "lsa",
+        "effects": {
+          "demand_pct": -10.0,
+          "capacity_pct": 4.0,
+          "speed_pct": 0.0,
+          "transit_delay_pct": 0.0,
+          "bike_speed_pct": 0.0
+        },
+        "placements": [
+          {
+            "id": "place-m-gate-1",
+            "enabled": true,
+            "location": [
+              13.0719023,
+              52.4041941
+            ],
+            "node_id": "81368097",
+            "road_name": "LSA-Knotenpunkt"
+          }
+        ]
+      },
+      {
+        "id": "m-park-ride",
+        "name": "P+R-Angebot und Schienenverkehr stärken",
+        "category": "Verkehrsmittelwahl",
+        "system": "P+R / Schienenverkehr",
+        "effect": "Verlagert einen kleinen Teil der Kfz-Nachfrage zum ÖPNV.",
+        "enabled": true,
+        "scope": "area",
+        "effects": {
+          "demand_pct": -5.0,
+          "capacity_pct": 0.0,
+          "speed_pct": 0.0,
+          "transit_delay_pct": -5.0,
+          "bike_speed_pct": 2.0
+        },
+        "placements": []
+      },
+      {
+        "id": "m-transit-frequency",
+        "name": "ÖPNV-Takt verdichten und Linien anpassen",
+        "category": "ÖPNV-Betrieb",
+        "system": "Bus / Tram / Bahn",
+        "effect": "Senkt die Angebotsverspätung im betroffenen Gebiet.",
+        "enabled": true,
+        "scope": "area",
+        "effects": {
+          "demand_pct": 0.0,
+          "capacity_pct": 0.0,
+          "speed_pct": 0.0,
+          "transit_delay_pct": -22.0,
+          "bike_speed_pct": 0.0
+        },
+        "placements": []
+      },
+      {
+        "id": "m-safe-signal",
+        "name": "LSA in sicheren Betriebszustand schalten",
+        "category": "Störungsmanagement",
+        "system": "LSA-Steuergerät",
+        "effect": "Erhält einen Teil der Knotenleistung bei einer Störung.",
+        "enabled": true,
+        "scope": "lsa",
+        "effects": {
+          "demand_pct": 0.0,
+          "capacity_pct": 16.0,
+          "speed_pct": 8.0,
+          "transit_delay_pct": 0.0,
+          "bike_speed_pct": 0.0
+        },
+        "placements": [
+          {
+            "id": "place-m-safe-signal-1",
+            "enabled": true,
+            "location": [
+              13.0719023,
+              52.4041941
+            ],
+            "node_id": "81368097",
+            "road_name": "LSA-Knotenpunkt"
+          }
+        ]
+      },
+      {
+        "id": "m-road-warning",
+        "name": "Verkehrsteilnehmer über Störung informieren",
+        "category": "Information und Warnung",
+        "system": "Verkehrsinformation",
+        "effect": "Verringert den Zufluss zu betroffenen Abschnitten geringfügig.",
+        "enabled": true,
+        "scope": "area",
+        "effects": {
+          "demand_pct": -4.0,
+          "capacity_pct": 0.0,
+          "speed_pct": 0.0,
+          "transit_delay_pct": 0.0,
+          "bike_speed_pct": 0.0
+        },
+        "placements": []
+      }
+    ],
+    "strategies": [
+      {
+        "id": "str-winter",
+        "name": "Winterlage Nord",
+        "description": "Glättemeldung mit unabhängigen Wetterindikatoren abgleichen, Winterdienst und sichere ÖPNV-Information priorisieren.",
+        "measure_ids": [
+          "m-winter",
+          "m-weather-info",
+          "m-transit"
+        ],
+        "priority": 1,
+        "automatic": true,
+        "activation": "Temperatur ≤ 0 °C und Niederschlag plus Fahrbahnzustand Eis; mindestens zwei aufeinanderfolgende Messungen.",
+        "deactivation": "Fahrbahnzustand frei oder Ereignisende.",
+        "activation_logic": "AND",
+        "activation_rules": [
+          {
+            "sensor_id": "MET-001",
+            "property": "Temperatur",
+            "operator": "<=",
+            "value": 0
+          },
+          {
+            "sensor_id": "MET-001",
+            "property": "Niederschlag",
+            "operator": ">",
+            "value": 0
+          }
+        ],
+        "deactivation_logic": "OR",
+        "deactivation_rules": [
+          {
+            "sensor_id": "MET-001",
+            "property": "Fahrbahnzustand",
+            "operator": "=",
+            "value": 0
+          },
+          {
+            "sensor_id": "MET-001",
+            "property": "Temperatur",
+            "operator": ">",
+            "value": 3
+          }
+        ],
+        "expected_effect": "Geringere modellierte Geschwindigkeits- und Kapazitätsminderung.",
+        "enabled": true
+      },
+      {
+        "id": "str-corridor",
+        "name": "Stau am strategischen Korridor",
+        "description": "Anhaltende Geschwindigkeitsminderung bei hoher Auslastung prüfen und Zufluss/Routenwahl koordinieren.",
+        "measure_ids": [
+          "m-route",
+          "m-flow",
+          "m-bridge-detour",
+          "m-lsa-adaptive"
+        ],
+        "priority": 2,
+        "automatic": true,
+        "activation": "Geschwindigkeit < 25 km/h und Auslastung ≥ 85 % in mindestens drei Messintervallen.",
+        "deactivation": "Geschwindigkeit stabil über 35 km/h oder Ereignisende.",
+        "activation_logic": "AND",
+        "activation_rules": [
+          {
+            "sensor_id": "DET-001",
+            "property": "speed",
+            "operator": "<",
+            "value": 25
+          },
+          {
+            "sensor_id": "DET-001",
+            "property": "occupancy",
+            "operator": ">=",
+            "value": 85
+          }
+        ],
+        "deactivation_logic": "OR",
+        "deactivation_rules": [
+          {
+            "sensor_id": "DET-001",
+            "property": "speed",
+            "operator": ">",
+            "value": 35
+          }
+        ],
+        "expected_effect": "Weniger Rückstau auf dem Engpass, mögliche Mehrbelastung der Alternativroute.",
+        "enabled": true
+      },
+      {
+        "id": "str-signal",
+        "name": "Einzelner LSA-Ausfall",
+        "description": "Betriebsstatus plausibilisieren, manuelle Regelung und ÖPNV-Information vorbereiten.",
+        "measure_ids": [
+          "m-manual",
+          "m-transit",
+          "m-flow",
+          "m-lsa-adaptive"
+        ],
+        "priority": 3,
+        "automatic": true,
+        "activation": "Fehlender Heartbeat über zwei Intervalle und plausible Verkehrswirkung.",
+        "deactivation": "LSA-Heartbeat stabil oder Ereignisende.",
+        "activation_logic": "AND",
+        "activation_rules": [
+          {
+            "sensor_id": "LSA-001",
+            "property": "Heartbeat",
+            "operator": "=",
+            "value": 0
+          }
+        ],
+        "deactivation_logic": "OR",
+        "deactivation_rules": [
+          {
+            "sensor_id": "LSA-001",
+            "property": "Heartbeat",
+            "operator": ">",
+            "value": 0
+          }
+        ],
+        "expected_effect": "Begrenzte Minderung der modellierten Knotenleistungsfähigkeit.",
+        "enabled": true
+      },
+      {
+        "id": "str-resilience",
+        "name": "Regionaler Netzausfall · Verdachtslage",
+        "description": "Mehrere gleichzeitige Kommunikations- und LSA-Ausfälle als Anomalie behandeln; Lage verifizieren und sichere Betriebsverfahren koordinieren.",
+        "measure_ids": [
+          "m-route",
+          "m-manual",
+          "m-transit",
+          "m-flow",
+          "m-crisis-info"
+        ],
+        "priority": 4,
+        "automatic": false,
+        "activation": "Mindestens zwei LSA-Heartbeats fehlen und unabhängige Kommunikationsüberwachung meldet Ausfall; als Verdacht anzeigen.",
+        "deactivation": "Kommunikation und LSA-Status wieder stabil oder manuelle Aufhebung.",
+        "activation_logic": "AND",
+        "activation_rules": [
+          {
+            "sensor_id": "LSA-001",
+            "property": "Heartbeat",
+            "operator": "=",
+            "value": 0
+          },
+          {
+            "sensor_id": "NET-001",
+            "property": "Kommunikationsstatus",
+            "operator": "=",
+            "value": 0
+          }
+        ],
+        "deactivation_logic": "OR",
+        "deactivation_rules": [
+          {
+            "sensor_id": "LSA-001",
+            "property": "Heartbeat",
+            "operator": ">",
+            "value": 0
+          },
+          {
+            "sensor_id": "NET-001",
+            "property": "Kommunikationsstatus",
+            "operator": ">",
+            "value": 0
+          }
+        ],
+        "expected_effect": "Kaskaden und ÖPNV-Angebotsbeeinträchtigung werden begrenzt; ein Angriff wird damit nicht bewiesen.",
+        "enabled": true
+      },
+      {
+        "id": "str-morning-peak",
+        "name": "Morgendliche Pendlerwelle",
+        "description": "Zeitgesteuerte Knotensteuerung zwischen 06:00 und 09:00 Uhr (Präsentation Folie 7–8).",
+        "measure_ids": [
+          "m-lsa-peak",
+          "m-transit-priority"
+        ],
+        "priority": 5,
+        "automatic": true,
+        "enabled": true,
+        "activation_logic": "AND",
+        "activation_rules": [
+          {
+            "sensor_id": "TIME-001",
+            "property": "Uhrzeit",
+            "operator": ">=",
+            "value": 360
+          },
+          {
+            "sensor_id": "TIME-001",
+            "property": "Uhrzeit",
+            "operator": "<=",
+            "value": 540
+          }
+        ],
+        "deactivation_logic": "OR",
+        "deactivation_rules": [
+          {
+            "sensor_id": "TIME-001",
+            "property": "Uhrzeit",
+            "operator": ">",
+            "value": 540
+          }
+        ],
+        "expected_effect": "Mehr Knotenleistung in Lastrichtung und geringere ÖPNV-Verspätung."
+      }
+    ],
+    "sensors": [
+      {
+        "id": "DET-001",
+        "type": "Radar / FCD",
+        "edge_id": "w709355270-0",
+        "name": "Nuthestraße",
+        "location": [
+          13.0719297,
+          52.401832600000006
+        ],
+        "capture_m": 250,
+        "interval_min": 5,
+        "measures": [
+          "speed",
+          "occupancy"
+        ],
+        "quality": 0.74,
+        "status": "simuliert / verfügbar"
+      },
+      {
+        "id": "MET-001",
+        "type": "Wetterstation",
+        "edge_id": "w306385211-1",
+        "name": "Beobachtungsbereich Nord",
+        "location": [
+          13.0710476,
+          52.4035737
+        ],
+        "capture_m": 1000,
+        "interval_min": 5,
+        "measures": [
+          "Temperatur",
+          "Niederschlag",
+          "Fahrbahnzustand"
+        ],
+        "quality": 0.81,
+        "status": "simuliert / verfügbar"
+      },
+      {
+        "id": "LSA-001",
+        "type": "LSA-Status",
+        "edge_id": "w306385211-1",
+        "name": "Beobachtungsknoten Nord",
+        "location": [
+          13.0710476,
+          52.4035737
+        ],
+        "capture_m": 150,
+        "interval_min": 5,
+        "measures": [
+          "Heartbeat",
+          "Betriebszustand"
+        ],
+        "quality": 0.79,
+        "status": "simuliert / verfügbar"
+      },
+      {
+        "id": "NET-001",
+        "type": "Netzwerkmonitor",
+        "edge_id": "w306385211-1",
+        "name": "Kommunikationsnetz Nord",
+        "location": [
+          13.0710476,
+          52.4035737
+        ],
+        "capture_m": 1000,
+        "interval_min": 5,
+        "measures": [
+          "Kommunikationsstatus",
+          "Heartbeat-Anzahl"
+        ],
+        "quality": 0.75,
+        "status": "simuliert / verfügbar"
+      }
+    ]
+  },
+  "comparisons": [],
+  "settings": {
+    "events_enabled": true
+  }
+}

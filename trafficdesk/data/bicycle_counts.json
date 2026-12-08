@@ -1,0 +1,412 @@
+{
+  "source": "Historische Potsdamer Verkehrszählungen, Fahrzeugklasse RAD; OCR/PDF-Auszug aus Projektarchiv",
+  "stations": [
+    {
+      "station": "Am Wiesenrand (B2)/Am Kirchberg",
+      "location": [
+        13.046055105306312,
+        52.44493127208826
+      ],
+      "survey_date": "2019-10-24",
+      "morning_bikes_h": 2,
+      "afternoon_bikes_h": 1,
+      "six_hour_bikes": 1
+    },
+    {
+      "station": "Am Wiesenrand (B2)/Am Lehnitzsee",
+      "location": [
+        13.047321659206407,
+        52.442837368759804
+      ],
+      "survey_date": "2019-04-11",
+      "morning_bikes_h": 4,
+      "afternoon_bikes_h": null,
+      "six_hour_bikes": null
+    },
+    {
+      "station": "Am Wiesenrand (B2)/Am Rehweg",
+      "location": [
+        13.04706935912829,
+        52.44317551238096
+      ],
+      "survey_date": "2019-04-11",
+      "morning_bikes_h": 4,
+      "afternoon_bikes_h": 3,
+      "six_hour_bikes": 3
+    },
+    {
+      "station": "Am Wiesenrand (B2)/Am Stinthorn",
+      "location": [
+        13.046081413978648,
+        52.44776581001185
+      ],
+      "survey_date": "2019-10-24",
+      "morning_bikes_h": 17,
+      "afternoon_bikes_h": null,
+      "six_hour_bikes": null
+    },
+    {
+      "station": "Am Wiesenrand (B2)/Gellertstraße",
+      "location": [
+        13.046296061799609,
+        52.45036111703563
+      ],
+      "survey_date": "2023-05-25",
+      "morning_bikes_h": 103,
+      "afternoon_bikes_h": 153,
+      "six_hour_bikes": null
+    },
+    {
+      "station": "Am Wiesenrand (B2)/Heinrich-Heine-Weg",
+      "location": [
+        13.046451922479323,
+        52.44399594853697
+      ],
+      "survey_date": "2019-10-24",
+      "morning_bikes_h": 0,
+      "afternoon_bikes_h": null,
+      "six_hour_bikes": null
+    },
+    {
+      "station": "Amundsenstraße/Am Golfplatz",
+      "location": [
+        13.043543098540221,
+        52.43259546748401
+      ],
+      "survey_date": "2017-06-08",
+      "morning_bikes_h": 13,
+      "afternoon_bikes_h": 18,
+      "six_hour_bikes": null
+    },
+    {
+      "station": "AS Leest/Potsdamer Straße (O)",
+      "location": [
+        12.931123676228761,
+        52.43459779609954
+      ],
+      "survey_date": "2017-05-11",
+      "morning_bikes_h": 1,
+      "afternoon_bikes_h": 0,
+      "six_hour_bikes": 0
+    },
+    {
+      "station": "AS Leest/Potsdamer Straße (W)",
+      "location": [
+        12.929175984066122,
+        52.434732010658244
+      ],
+      "survey_date": "2017-05-11",
+      "morning_bikes_h": 1,
+      "afternoon_bikes_h": 0,
+      "six_hour_bikes": 1
+    },
+    {
+      "station": "Golmer Chaussee/Wublitzstraße",
+      "location": [
+        12.973438824333359,
+        52.421960229184876
+      ],
+      "survey_date": "2016-07-14",
+      "morning_bikes_h": 1,
+      "afternoon_bikes_h": 1,
+      "six_hour_bikes": 1
+    },
+    {
+      "station": "Ketziner Straße/Döberitzer Straße",
+      "location": [
+        13.011534219262584,
+        52.47000371077812
+      ],
+      "survey_date": "2019-08-22",
+      "morning_bikes_h": 12,
+      "afternoon_bikes_h": 14,
+      "six_hour_bikes": 64
+    },
+    {
+      "station": "Ketziner Straße/Marquardter Straße",
+      "location": [
+        13.01410496785702,
+        52.46725838025371
+      ],
+      "survey_date": "2023-05-25",
+      "morning_bikes_h": 5,
+      "afternoon_bikes_h": 5,
+      "six_hour_bikes": 5
+    },
+    {
+      "station": "Ketziner Straße/Von-Stechow-Straße",
+      "location": [
+        13.020128335978525,
+        52.46604693536636
+      ],
+      "survey_date": "2023-05-11",
+      "morning_bikes_h": 5,
+      "afternoon_bikes_h": 6,
+      "six_hour_bikes": 5
+    },
+    {
+      "station": "Ketziner Straße/Zum Bahnhof",
+      "location": [
+        12.993849702407475,
+        52.47797475540868
+      ],
+      "survey_date": "2018-09-20",
+      "morning_bikes_h": 3,
+      "afternoon_bikes_h": 5,
+      "six_hour_bikes": 3
+    },
+    {
+      "station": "L20/Grüner Weg",
+      "location": [
+        13.10348897487419,
+        52.47551578537118
+      ],
+      "survey_date": "2018-08-23",
+      "morning_bikes_h": 5,
+      "afternoon_bikes_h": 18,
+      "six_hour_bikes": null
+    },
+    {
+      "station": "Marquardter Chaussee (B273)/Bergstraße",
+      "location": [
+        12.973788946520095,
+        52.46242299854237
+      ],
+      "survey_date": "2017-05-04",
+      "morning_bikes_h": 0,
+      "afternoon_bikes_h": null,
+      "six_hour_bikes": 0
+    },
+    {
+      "station": "Marquardter Chaussee (B273)/Fahrländer Chaussee",
+      "location": [
+        12.975547493869538,
+        52.45942890821253
+      ],
+      "survey_date": "2017-05-04",
+      "morning_bikes_h": 0,
+      "afternoon_bikes_h": null,
+      "six_hour_bikes": 0
+    },
+    {
+      "station": "Marquardter Chaussee (B273)/Friedrichpark (N)",
+      "location": [
+        12.962454440416714,
+        52.47011327768617
+      ],
+      "survey_date": "2023-05-25",
+      "morning_bikes_h": 6,
+      "afternoon_bikes_h": 11,
+      "six_hour_bikes": null
+    },
+    {
+      "station": "Marquardter Chaussee (B273)/Friedrichpark (S)",
+      "location": [
+        12.961311177590982,
+        52.46839250515116
+      ],
+      "survey_date": "2023-05-25",
+      "morning_bikes_h": 6,
+      "afternoon_bikes_h": 11,
+      "six_hour_bikes": null
+    },
+    {
+      "station": "Marquardter Chaussee (B273)/Hauptstraße",
+      "location": [
+        12.979008450028385,
+        52.45344695220479
+      ],
+      "survey_date": "2016-05-26",
+      "morning_bikes_h": 1,
+      "afternoon_bikes_h": 2,
+      "six_hour_bikes": null
+    },
+    {
+      "station": "Nedlitzer Straße/Amundsenstraße",
+      "location": [
+        13.051646781417064,
+        52.43615115516873
+      ],
+      "survey_date": "2023-05-04",
+      "morning_bikes_h": 9,
+      "afternoon_bikes_h": 8,
+      "six_hour_bikes": null
+    },
+    {
+      "station": "Nedlitzer Straße/Erich-Arendt-Straße",
+      "location": [
+        13.054896296429074,
+        52.42314951618927
+      ],
+      "survey_date": "2013-05-02",
+      "morning_bikes_h": 67,
+      "afternoon_bikes_h": null,
+      "six_hour_bikes": 351
+    },
+    {
+      "station": "Nedlitzer Straße/Georg-Hermann-Allee",
+      "location": [
+        13.054721166227912,
+        52.42486889177164
+      ],
+      "survey_date": "2016-06-30",
+      "morning_bikes_h": 99,
+      "afternoon_bikes_h": 94,
+      "six_hour_bikes": null
+    },
+    {
+      "station": "Nedlitzer Straße/Konrad-Zuse-Ring (N)",
+      "location": [
+        13.05236717433634,
+        52.43476646480949
+      ],
+      "survey_date": "2019-10-24",
+      "morning_bikes_h": 5,
+      "afternoon_bikes_h": null,
+      "six_hour_bikes": null
+    },
+    {
+      "station": "Nedlitzer Straße/Lerchensteig",
+      "location": [
+        13.051218301887296,
+        52.4366589890329
+      ],
+      "survey_date": "2023-05-04",
+      "morning_bikes_h": 9,
+      "afternoon_bikes_h": 8,
+      "six_hour_bikes": null
+    },
+    {
+      "station": "Nedlitzer Straße/Viereckremise",
+      "location": [
+        13.054730018884928,
+        52.42695257817443
+      ],
+      "survey_date": "2019-04-11",
+      "morning_bikes_h": 60,
+      "afternoon_bikes_h": 67,
+      "six_hour_bikes": null
+    },
+    {
+      "station": "Nedlitzer Straße/Zum Exerzierhaus",
+      "location": [
+        13.054748118899493,
+        52.42751656125403
+      ],
+      "survey_date": "2019-04-11",
+      "morning_bikes_h": 4,
+      "afternoon_bikes_h": null,
+      "six_hour_bikes": 3
+    },
+    {
+      "station": "Potsdamer Chaussee/Abzweig nach Sacrow",
+      "location": [
+        13.060382112892384,
+        52.459419528097534
+      ],
+      "survey_date": "2012-05-24",
+      "morning_bikes_h": 0,
+      "afternoon_bikes_h": 0,
+      "six_hour_bikes": 0
+    },
+    {
+      "station": "Potsdamer Chaussee/Dorfstraße",
+      "location": [
+        13.110364997020502,
+        52.47227383777992
+      ],
+      "survey_date": "2010-09-23",
+      "morning_bikes_h": 3,
+      "afternoon_bikes_h": 4,
+      "six_hour_bikes": null
+    },
+    {
+      "station": "Potsdamer Chaussee/Ritterfelddamm",
+      "location": [
+        13.120554871266952,
+        52.47754660789668
+      ],
+      "survey_date": "2019-09-19",
+      "morning_bikes_h": 2,
+      "afternoon_bikes_h": 0,
+      "six_hour_bikes": 1
+    },
+    {
+      "station": "Potsdamer Chaussee/Sacrower Allee",
+      "location": [
+        13.101673664992807,
+        52.47078491454745
+      ],
+      "survey_date": "2023-04-27",
+      "morning_bikes_h": 37,
+      "afternoon_bikes_h": null,
+      "six_hour_bikes": 180
+    },
+    {
+      "station": "Potsdamer Straße/Rückertstraße",
+      "location": [
+        12.999575459346023,
+        52.42413788816574
+      ],
+      "survey_date": "2019-05-23",
+      "morning_bikes_h": 4,
+      "afternoon_bikes_h": null,
+      "six_hour_bikes": 3
+    },
+    {
+      "station": "Rückertstraße/Marquardter Chaussee",
+      "location": [
+        13.002282441646196,
+        52.427284457109366
+      ],
+      "survey_date": "2019-05-23",
+      "morning_bikes_h": 2,
+      "afternoon_bikes_h": 3,
+      "six_hour_bikes": 2
+    },
+    {
+      "station": "Rückertstraße/Max-Eyth-Allee",
+      "location": [
+        13.008764014581125,
+        52.432432273716806
+      ],
+      "survey_date": "2013-04-18",
+      "morning_bikes_h": 3,
+      "afternoon_bikes_h": 7,
+      "six_hour_bikes": null
+    },
+    {
+      "station": "Seeburger Chaussee/Potsdamer Chaussee",
+      "location": [
+        13.116034340269968,
+        52.47722993739889
+      ],
+      "survey_date": "2023-04-27",
+      "morning_bikes_h": 0,
+      "afternoon_bikes_h": 0,
+      "six_hour_bikes": null
+    },
+    {
+      "station": "Tschudistraße/Am Großen Horn",
+      "location": [
+        13.050608449649136,
+        52.43775942680317
+      ],
+      "survey_date": "2019-10-24",
+      "morning_bikes_h": 0,
+      "afternoon_bikes_h": null,
+      "six_hour_bikes": null
+    },
+    {
+      "station": "Wublitzstraße/Neue Dorstraße",
+      "location": [
+        12.953899478146504,
+        52.43228099146175
+      ],
+      "survey_date": "2017-05-11",
+      "morning_bikes_h": 0,
+      "afternoon_bikes_h": null,
+      "six_hour_bikes": 1
+    }
+  ]
+}
