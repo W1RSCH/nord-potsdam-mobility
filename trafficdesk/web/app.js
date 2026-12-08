@@ -6,7 +6,7 @@
   const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
   const minutesToTime = (minutes) => `${String(Math.floor(minutes / 60) % 24).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
   const timeToMinutes = (value) => { const [h, m] = String(value || "08:00").split(":").map(Number); return Math.max(0, Math.min(1439, h * 60 + (m || 0))); };
-  const app = {boot:null, map:null, roadsLayer:null, roadLayers:new Map(), sensorLayer:null, eventLayer:null, measureLayer:null, routeLayer:null, current:null, minute:480, eventId:"", eventsEnabled:localStorage.getItem("trafficdesk.events_enabled")!=="false", mapCase:"managed", mapMetric:"speed", strategyMode:"auto", sessionMode:false, running:false, busy:false, playTimer:null, eventPlacementDraft:null, measurePlacementDraft:null, expandedEvent:null, expandedMeasure:null, selectedEvent:null, selectedStrategy:null, selectedMeasure:null, toastTimer:null};
+  const app = {boot:null, map:null, roadsLayer:null, sensorLayer:null, eventLayer:null, measureLayer:null, routeLayer:null, current:null, minute:480, eventId:"", eventsEnabled:localStorage.getItem("trafficdesk.events_enabled")!=="false", mapCase:"managed", mapMetric:"speed", strategyMode:"auto", sessionMode:false, running:false, busy:false, playTimer:null, eventPlacementDraft:null, measurePlacementDraft:null, expandedEvent:null, expandedMeasure:null, selectedEvent:null, selectedStrategy:null, selectedMeasure:null, toastTimer:null};
 
   async function api(url, options = {}) {
     const response = await fetch(url, {headers:{"Content-Type":"application/json"}, ...options});
@@ -45,8 +45,7 @@
     };
     app.baseLayers.classic.addTo(app.map);
     $("#map-style").value = "classic";
-    app.roadsLayer = L.geoJSON(app.boot.network, {renderer:L.canvas({padding:0.2}), style:roadStyle,
-      onEachFeature:(feature,layer)=>app.roadLayers.set(feature.id||feature.properties.id,layer)}).addTo(app.map);
+    app.roadsLayer = new RoadCanvas(app.boot.network.features, roadStyle).addTo(app.map);
     app.eventLayer = L.layerGroup().addTo(app.map);
     app.measureLayer = L.layerGroup().addTo(app.map);
     app.sensorLayer = L.layerGroup().addTo(app.map);
@@ -79,10 +78,7 @@
     return {color:colorFor(data), weight:major ? 3.2 : 1.6, opacity:data?.affected ? .95 : (major ? .81 : .62), lineCap:"round", lineJoin:"round"};
   }
   function refreshRoadStyle() {
-    for(const layer of app.roadLayers.values()){
-      const style=roadStyle(layer.feature);const key=`${style.color}|${style.weight}|${style.opacity}`;
-      if(layer._trafficStyleKey!==key){layer.setStyle(style);layer._trafficStyleKey=key;}
-    }
+    app.roadsLayer?.redraw();
   }
 
   function eventLatLng(event) {

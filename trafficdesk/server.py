@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import gzip
 import math
 import mimetypes
 import os
@@ -322,8 +323,14 @@ class Handler(BaseHTTPRequestHandler):
 
     def _send_json(self, payload, status=200, filename=None):
         body = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        compressed = len(body) > 4096 and "gzip" in self.headers.get("Accept-Encoding", "").lower()
+        if compressed:
+            body = gzip.compress(body, compresslevel=1)
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Vary", "Accept-Encoding")
+        if compressed:
+            self.send_header("Content-Encoding", "gzip")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         if getattr(self, "_new_session_id", None):
