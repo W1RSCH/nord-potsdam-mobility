@@ -471,6 +471,7 @@
     try {
       const health=await api("/api/health");
       app.sessionMode=!!health.session_mode;
+      $("#operation-mode-label").textContent=app.sessionMode?"Online-Testbetrieb":"Lokaler Betrieb";
       if(app.sessionMode){
         const previous=localStorage.getItem("trafficdesk.hosted_project");
         if(previous){try{await api("/api/project/import",{method:"POST",body:previous});}catch(error){showToast(`Gespeicherten Arbeitsstand nicht geladen: ${error.message}`);}}

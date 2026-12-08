@@ -45,9 +45,9 @@ Bedienungsablauf, Fachkonzept, Ereignis-/Sensor-/Maßnahmenmatrizen, Architektur
 
 ## Veröffentlichung
 
-Der vollständige Arbeitsplatz benötigt den Python-Server. `render.yaml` beschreibt einen Render-Webdienst in Frankfurt aus dem GitHub-Zweig `trafficdesk`. Der Dienst verwendet einen dauerhaft aktiven Compute-Plan, Python 3.12 und den von Render vorgegebenen Port. Beim Online-Betrieb hat jeder Browser eine eigene Sitzung. Änderungen werden dort zusätzlich automatisch im Browser gesichert; **Projekt speichern** erzeugt weiterhin die übertragbare Sicherungsdatei. Nach einem Serverneustart wird der Browserstand beim erneuten Laden der Seite wiederhergestellt. Eine Synchronisierung zwischen Geräten ist nicht vorgesehen; dafür dient die Projektdatei.
+Der vollständige Arbeitsplatz benötigt den Python-Server. Die [Online-Testversion](https://nord-potsdam-verkehrsmanagement.onrender.com/) läuft als kostenloser Render-Webdienst in Frankfurt aus dem GitHub-Zweig `trafficdesk`. `render.yaml` beschreibt diesen Dienst mit Python 3.12 und dem von Render vorgegebenen Port. Der kostenlose Dienst kann bei Inaktivität einschlafen; der erste Aufruf danach dauert entsprechend länger. Beim Online-Betrieb hat jeder Browser eine eigene Sitzung. Änderungen werden dort zusätzlich automatisch im Browser gesichert; **Projekt speichern** erzeugt weiterhin die übertragbare Sicherungsdatei. Nach einem Serverneustart wird der Browserstand beim erneuten Laden der Seite wiederhergestellt. Eine Synchronisierung zwischen Geräten ist nicht vorgesehen; dafür dient die Projektdatei.
 
-Die bisherige statische Seite im GitHub-Hauptzweig bleibt bis zur erfolgreichen Bereitstellung des Render-Dienstes bestehen.
+Die bisherige statische Seite im GitHub-Hauptzweig bleibt vorerst bestehen. Die aktuelle Anwendung ist über die Online-Testversion erreichbar.
 
 ## Daten und Lizenzen
 
