@@ -445,13 +445,45 @@
     app.sensorDraft={type,measures:measures[type]}; setScreen("live"); app.map.getContainer().style.cursor="crosshair"; $("#map-hint").textContent=type==="Intelligente LSA-Steuerung"?"Knotenpunkt wählen · wird auf geeigneten LSA-Knoten gesetzt":"Kartenpunkt für Sensor wählen"; $("#map-hint").classList.add("active"); showToast(type==="Intelligente LSA-Steuerung"?"Knotenpunkt anklicken; Sensor wird auf nächsten LSA-Knoten gesetzt":"Kartenposition für Sensor anklicken");
   }
   async function recordScenario() {
-    const state=app.current;
-    const row = {id:Date.now(), event:(state.active_events||[]).map(x=>x.name).join(", ")||"Basis", strategy:(state.active_strategies||[]).map(x=>x.name).join(", ")||"Keine Strategie", values:state.managed, minute:app.minute};
-    const rows = savedRuns(); rows.push(row); localStorage.setItem("trafficdesk.runs",JSON.stringify(rows.slice(-12))); renderScenarioComparison(); showToast("Vergleichslauf aufgezeichnet");
+    const button=$("#record-scenario"), state=app.current;
+    if(!state||button.disabled)return;
+    const wasRunning=app.running;
+    if(wasRunning)pause();
+    button.disabled=true;
+    const chosen=app.selectedStrategy||"";
+    const strategyArg=app.strategyMode==="auto"?"":`&strategy_id=${encodeURIComponent(chosen)}`;
+    const query=`strategy=${app.strategyMode}&events=${app.eventsEnabled?1:0}&map_case=summary${strategyArg}`;
+    const metrics=["flow","utilization","speed","travel_time","transit_delay","bike_flow","bike_speed"];
+    try{
+      const series=[];
+      for(let minute=0;minute<1440;minute+=60){
+        button.textContent=`Aufzeichnen ${Math.round((minute+60)/1440*100)} %`;
+        const sample=await api(`/api/state?minute=${minute}&${query}`);
+        series.push({minute,values:Object.fromEntries(metrics.map(key=>[key,Number(sample.managed[key]||0)]))});
+      }
+      const row={id:Date.now(),event:(state.active_events||[]).map(x=>x.name).join(", ")||"Basis",strategy:(state.active_strategies||[]).map(x=>x.name).join(", ")||"Keine Strategie",values:state.managed,minute:app.minute,series};
+      const rows=savedRuns();rows.push(row);localStorage.setItem("trafficdesk.runs",JSON.stringify(rows.slice(-12)));
+      renderScenarioComparison();showToast("Tagesverlauf aufgezeichnet");
+    }catch(error){showToast(`Aufzeichnung fehlgeschlagen: ${error.message}`);}
+    finally{button.disabled=false;button.textContent="Lauf aufzeichnen";if(wasRunning)play();}
   }
   function renderScenarioComparison() {
-    const rows = savedRuns();
-    $("#scenario-comparison").innerHTML = rows.length ? `<div class="scenario-grid"><b>Ereignis · Strategie</b><b>Ø km/h</b><b>Reisezeit</b><b>Rückstau</b><b>Rad/h</b>${rows.map(r=>`<span>${escapeHtml(r.event)} · ${escapeHtml(r.strategy)}</span><span>${Number(r.values.speed||0).toFixed(1)}</span><span>${Number(r.values.travel_time||0).toFixed(1)}</span><span>${Number(r.values.queue||0).toFixed(1)}</span><span>${Number(r.values.bike_flow||0).toFixed(1)}</span>`).join("")}</div>` : '<span class="empty-note">Noch keine Vergleichsläufe aufgezeichnet.</span>';
+    const rows=savedRuns(), target=$("#scenario-comparison");
+    if(!rows.length){target.innerHTML='<span class="empty-note">Noch keine Vergleichsläufe aufgezeichnet.</span>';return;}
+    const colors=["#63d5b0","#6ca9ff","#f5a85c","#c198ff","#f47772","#e4c56f","#79c7e8","#ed9cc0","#9bd275","#d8c8a9","#84afdc","#df9690"];
+    const definitions=[["flow","Verkehrsstärke","Kfz/h"],["utilization","Auslastung","%"],["speed","Ø Geschwindigkeit","km/h"],["travel_time","Reisezeit im Netz","Min./Link"],["transit_delay","ÖPNV-Verspätung","Min."],["bike_flow","Radverkehr","Rad/h je Zählstelle"],["bike_speed","Ø Radgeschwindigkeit","km/h"]];
+    const legend=`<div class="comparison-legend">${rows.map((row,i)=>`<span><i style="background:${colors[i%colors.length]}"></i><b>Lauf ${i+1}</b> ${escapeHtml(row.event)} · ${escapeHtml(row.strategy)}</span>`).join("")}</div>`;
+    const charts=definitions.map(([key,title,unit])=>{
+      const traces=rows.map((row,i)=>({i,points:(row.series||[]).map(p=>[Number(p.minute),Number(p.values?.[key])]).filter(p=>Number.isFinite(p[0])&&Number.isFinite(p[1]))})).filter(trace=>trace.points.length>1);
+      if(!traces.length)return `<article class="comparison-chart"><h3>${title}</h3><span class="empty-note">Für ältere Momentaufnahmen ist keine Kurve vorhanden.</span></article>`;
+      const all=traces.flatMap(trace=>trace.points.map(p=>p[1]));let low=Math.min(...all),high=Math.max(...all);const pad=Math.max((high-low)*.08,Math.abs(high)*.01,.01);low-=pad;high+=pad;
+      const x=minute=>42+minute/1380*536,y=value=>127-(value-low)/(high-low)*105;
+      const grid=[0,1,2].map(n=>`<line x1="42" x2="578" y1="${22+n*52.5}" y2="${22+n*52.5}" stroke="#34464a" stroke-width="1"/>`).join("");
+      const lines=traces.map(({i,points})=>`<polyline fill="none" stroke="${colors[i%colors.length]}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" points="${points.map(([minute,value])=>`${x(minute).toFixed(1)},${y(value).toFixed(1)}`).join(" ")}"/>`).join("");
+      return `<article class="comparison-chart"><h3>${title} <small>${unit}</small></h3><svg viewBox="0 0 600 155" role="img" aria-label="Tagesverlauf ${title}">${grid}${lines}<text x="3" y="27">${high.toFixed(1)}</text><text x="3" y="130">${low.toFixed(1)}</text><text x="42" y="151">00:00</text><text x="172" y="151">06:00</text><text x="310" y="151">12:00</text><text x="449" y="151">18:00</text><text x="549" y="151">23:00</text></svg></article>`;
+    }).join("");
+    const snapshot=`<div class="comparison-snapshot"><b>Momentaufnahme zur Aufzeichnung</b>${rows.map((row,i)=>`<span><i style="background:${colors[i%colors.length]}"></i>Lauf ${i+1} · ${minutesToTime(row.minute||0)} · ${Number(row.values?.speed||0).toFixed(1)} km/h · ${Number(row.values?.travel_time||0).toFixed(1)} Min./Link · ${Number(row.values?.bike_flow||0).toFixed(1)} Rad/h</span>`).join("")}</div>`;
+    target.innerHTML=`${legend}<div class="comparison-charts">${charts}</div>${snapshot}`;
   }
   function togglePlay() { if (app.running) pause(); else play(); }
   function play() {

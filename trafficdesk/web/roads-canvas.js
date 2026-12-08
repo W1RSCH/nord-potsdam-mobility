@@ -43,9 +43,11 @@
     _draw() {
       const map = this._map;
       if (!map || !map.getSize().x || !map.getSize().y) return;
-      const size = map.getSize(), ratio = Math.min(devicePixelRatio || 1, 2);
+      const size = map.getSize(), ratio = 1;
       const canvas = this._canvas;
-      L.DomUtil.setPosition(canvas, map.containerPointToLayerPoint([0, 0]));
+      // The canvas lives in Leaflet's moving map pane. Its layer origin must
+      // stay at zero; compensating for the pane offset shifts roads after a pan.
+      L.DomUtil.setPosition(canvas, L.point(0, 0));
       canvas.style.width = `${size.x}px`; canvas.style.height = `${size.y}px`;
       const width = Math.ceil(size.x * ratio), height = Math.ceil(size.y * ratio);
       if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }

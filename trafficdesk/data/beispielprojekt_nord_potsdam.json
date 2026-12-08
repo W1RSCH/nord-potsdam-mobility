@@ -615,35 +615,9 @@
         "activation": "Temperatur ≤ 0 °C und Niederschlag plus Fahrbahnzustand Eis; mindestens zwei aufeinanderfolgende Messungen.",
         "deactivation": "Fahrbahnzustand frei oder Ereignisende.",
         "activation_logic": "AND",
-        "activation_rules": [
-          {
-            "sensor_id": "MET-001",
-            "property": "Temperatur",
-            "operator": "<=",
-            "value": 0
-          },
-          {
-            "sensor_id": "MET-001",
-            "property": "Niederschlag",
-            "operator": ">",
-            "value": 0
-          }
-        ],
+        "activation_rules": [],
         "deactivation_logic": "OR",
-        "deactivation_rules": [
-          {
-            "sensor_id": "MET-001",
-            "property": "Fahrbahnzustand",
-            "operator": "=",
-            "value": 0
-          },
-          {
-            "sensor_id": "MET-001",
-            "property": "Temperatur",
-            "operator": ">",
-            "value": 3
-          }
-        ],
+        "deactivation_rules": [],
         "expected_effect": "Geringere modellierte Geschwindigkeits- und Kapazitätsminderung.",
         "enabled": true
       },
@@ -662,29 +636,9 @@
         "activation": "Geschwindigkeit < 25 km/h und Auslastung ≥ 85 % in mindestens drei Messintervallen.",
         "deactivation": "Geschwindigkeit stabil über 35 km/h oder Ereignisende.",
         "activation_logic": "AND",
-        "activation_rules": [
-          {
-            "sensor_id": "DET-001",
-            "property": "speed",
-            "operator": "<",
-            "value": 25
-          },
-          {
-            "sensor_id": "DET-001",
-            "property": "occupancy",
-            "operator": ">=",
-            "value": 85
-          }
-        ],
+        "activation_rules": [],
         "deactivation_logic": "OR",
-        "deactivation_rules": [
-          {
-            "sensor_id": "DET-001",
-            "property": "speed",
-            "operator": ">",
-            "value": 35
-          }
-        ],
+        "deactivation_rules": [],
         "expected_effect": "Weniger Rückstau auf dem Engpass, mögliche Mehrbelastung der Alternativroute.",
         "enabled": true
       },
@@ -703,23 +657,9 @@
         "activation": "Fehlender Heartbeat über zwei Intervalle und plausible Verkehrswirkung.",
         "deactivation": "LSA-Heartbeat stabil oder Ereignisende.",
         "activation_logic": "AND",
-        "activation_rules": [
-          {
-            "sensor_id": "LSA-001",
-            "property": "Heartbeat",
-            "operator": "=",
-            "value": 0
-          }
-        ],
+        "activation_rules": [],
         "deactivation_logic": "OR",
-        "deactivation_rules": [
-          {
-            "sensor_id": "LSA-001",
-            "property": "Heartbeat",
-            "operator": ">",
-            "value": 0
-          }
-        ],
+        "deactivation_rules": [],
         "expected_effect": "Begrenzte Minderung der modellierten Knotenleistungsfähigkeit.",
         "enabled": true
       },
@@ -739,35 +679,9 @@
         "activation": "Mindestens zwei LSA-Heartbeats fehlen und unabhängige Kommunikationsüberwachung meldet Ausfall; als Verdacht anzeigen.",
         "deactivation": "Kommunikation und LSA-Status wieder stabil oder manuelle Aufhebung.",
         "activation_logic": "AND",
-        "activation_rules": [
-          {
-            "sensor_id": "LSA-001",
-            "property": "Heartbeat",
-            "operator": "=",
-            "value": 0
-          },
-          {
-            "sensor_id": "NET-001",
-            "property": "Kommunikationsstatus",
-            "operator": "=",
-            "value": 0
-          }
-        ],
+        "activation_rules": [],
         "deactivation_logic": "OR",
-        "deactivation_rules": [
-          {
-            "sensor_id": "LSA-001",
-            "property": "Heartbeat",
-            "operator": ">",
-            "value": 0
-          },
-          {
-            "sensor_id": "NET-001",
-            "property": "Kommunikationsstatus",
-            "operator": ">",
-            "value": 0
-          }
-        ],
+        "deactivation_rules": [],
         "expected_effect": "Kaskaden und ÖPNV-Angebotsbeeinträchtigung werden begrenzt; ein Angriff wird damit nicht bewiesen.",
         "enabled": true
       },
@@ -809,81 +723,7 @@
         "expected_effect": "Mehr Knotenleistung in Lastrichtung und geringere ÖPNV-Verspätung."
       }
     ],
-    "sensors": [
-      {
-        "id": "DET-001",
-        "type": "Radar / FCD",
-        "edge_id": "w709355270-0",
-        "name": "Nuthestraße",
-        "location": [
-          13.0719297,
-          52.401832600000006
-        ],
-        "capture_m": 250,
-        "interval_min": 5,
-        "measures": [
-          "speed",
-          "occupancy"
-        ],
-        "quality": 0.74,
-        "status": "simuliert / verfügbar"
-      },
-      {
-        "id": "MET-001",
-        "type": "Wetterstation",
-        "edge_id": "w306385211-1",
-        "name": "Beobachtungsbereich Nord",
-        "location": [
-          13.0710476,
-          52.4035737
-        ],
-        "capture_m": 1000,
-        "interval_min": 5,
-        "measures": [
-          "Temperatur",
-          "Niederschlag",
-          "Fahrbahnzustand"
-        ],
-        "quality": 0.81,
-        "status": "simuliert / verfügbar"
-      },
-      {
-        "id": "LSA-001",
-        "type": "LSA-Status",
-        "edge_id": "w306385211-1",
-        "name": "Beobachtungsknoten Nord",
-        "location": [
-          13.0710476,
-          52.4035737
-        ],
-        "capture_m": 150,
-        "interval_min": 5,
-        "measures": [
-          "Heartbeat",
-          "Betriebszustand"
-        ],
-        "quality": 0.79,
-        "status": "simuliert / verfügbar"
-      },
-      {
-        "id": "NET-001",
-        "type": "Netzwerkmonitor",
-        "edge_id": "w306385211-1",
-        "name": "Kommunikationsnetz Nord",
-        "location": [
-          13.0710476,
-          52.4035737
-        ],
-        "capture_m": 1000,
-        "interval_min": 5,
-        "measures": [
-          "Kommunikationsstatus",
-          "Heartbeat-Anzahl"
-        ],
-        "quality": 0.75,
-        "status": "simuliert / verfügbar"
-      }
-    ]
+    "sensors": []
   },
   "comparisons": [],
   "settings": {
