@@ -10,6 +10,6 @@
 
 - Straßengeometrie, Straßenklasse, `maxspeed` und `lanes` kommen – falls im OSM-Objekt gepflegt – aus dem Auszug. Fehlende Geschwindigkeit und Spurzahl werden durch typisierte Annahmen ergänzt.
 - Kapazitäten je Straßenklasse, Tagesgang, Linknachfrage, Warteschlangen, Wetterwerte, LSA-Status, Detektoren und ÖPNV-Angebotswirkung sind synthetische Modellgrößen, keine Potsdamer Messwerte.
-- Die ÖPNV-Layer verwenden Linien aus dem VBB-GTFS-GeoJSON des Projektarchivs. Je Linienkennung wird für die schnelle Kartendarstellung ein repräsentativer Linienabschnitt angezeigt; das ist keine vollständige Fahrplan- oder Nachfrageabbildung.
+- Die ÖPNV-Layer verwenden die lokale Kopie `vbb_gtfs_routes.geojson` aus dem Projektarchiv. Je Linienkennung wird für die schnelle Kartendarstellung ein repräsentativer Linienabschnitt angezeigt; das ist keine vollständige Fahrplan- oder Nachfrageabbildung.
 - `bicycle_counts.json` enthält 37 historische Potsdamer Zählstellen im Nordraum mit auswertbaren RAD-Werten (Früh-/Nachmittagsspitze). Die Werte stammen aus den OCR-/PDF-Auszügen im Projektarchiv, können unterschiedliche Jahre und Erhebungsbedingungen haben und kalibrieren nur den illustrativen Radverkehrstagesgang.
 - Leaflet 1.9.4 ist lokal unter `trafficdesk/web/vendor` beigelegt, damit die Oberfläche ohne Paket-CDN auskommt. Die Grundkarte verwendet Standard-OSM-Kacheln über HTTPS und sichtbare Attribution; dafür ist Internet nötig. Das lokale Straßennetz bleibt auch ohne Kacheln sichtbar.

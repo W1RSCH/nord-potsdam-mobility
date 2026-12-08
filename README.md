@@ -45,7 +45,9 @@ Bedienungsablauf, Fachkonzept, Ereignis-/Sensor-/Maßnahmenmatrizen, Architektur
 
 ## Veröffentlichung
 
-Der vollständige Arbeitsplatz benötigt den Python-Server. GitHub Pages kann nur die statischen Dateien bereitstellen und würde die Simulations- und Speicherfunktionen nicht ausführen. Für einen öffentlichen Betrieb ist daher zusätzlich ein Python-Hostingdienst mit getrennten Arbeitsständen pro Nutzer erforderlich. Bis dahin bleibt die bisherige statische Seite im GitHub-Hauptzweig bestehen; der neue Programmstand liegt im Zweig `trafficdesk`.
+Der vollständige Arbeitsplatz benötigt den Python-Server. `render.yaml` beschreibt einen Render-Webdienst in Frankfurt aus dem GitHub-Zweig `trafficdesk`. Der Dienst verwendet einen dauerhaft aktiven Compute-Plan, Python 3.12 und den von Render vorgegebenen Port. Beim Online-Betrieb hat jeder Browser eine eigene Sitzung. Änderungen werden dort zusätzlich automatisch im Browser gesichert; **Projekt speichern** erzeugt weiterhin die übertragbare Sicherungsdatei. Nach einem Serverneustart wird der Browserstand beim erneuten Laden der Seite wiederhergestellt. Eine Synchronisierung zwischen Geräten ist nicht vorgesehen; dafür dient die Projektdatei.
+
+Die bisherige statische Seite im GitHub-Hauptzweig bleibt bis zur erfolgreichen Bereitstellung des Render-Dienstes bestehen.
 
 ## Daten und Lizenzen
 

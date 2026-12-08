@@ -6,12 +6,18 @@
   const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
   const minutesToTime = (minutes) => `${String(Math.floor(minutes / 60) % 24).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
   const timeToMinutes = (value) => { const [h, m] = String(value || "08:00").split(":").map(Number); return Math.max(0, Math.min(1439, h * 60 + (m || 0))); };
-  const app = {boot:null, map:null, roadsLayer:null, roadLayers:new Map(), sensorLayer:null, eventLayer:null, measureLayer:null, routeLayer:null, current:null, minute:480, eventId:"", eventsEnabled:localStorage.getItem("trafficdesk.events_enabled")!=="false", mapCase:"managed", mapMetric:"speed", strategyMode:"auto", running:false, busy:false, playTimer:null, eventPlacementDraft:null, measurePlacementDraft:null, expandedEvent:null, expandedMeasure:null, selectedEvent:null, selectedStrategy:null, selectedMeasure:null, toastTimer:null};
+  const app = {boot:null, map:null, roadsLayer:null, roadLayers:new Map(), sensorLayer:null, eventLayer:null, measureLayer:null, routeLayer:null, current:null, minute:480, eventId:"", eventsEnabled:localStorage.getItem("trafficdesk.events_enabled")!=="false", mapCase:"managed", mapMetric:"speed", strategyMode:"auto", sessionMode:false, running:false, busy:false, playTimer:null, eventPlacementDraft:null, measurePlacementDraft:null, expandedEvent:null, expandedMeasure:null, selectedEvent:null, selectedStrategy:null, selectedMeasure:null, toastTimer:null};
 
   async function api(url, options = {}) {
     const response = await fetch(url, {headers:{"Content-Type":"application/json"}, ...options});
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || `Anfrage fehlgeschlagen (${response.status})`);
+    if (app.sessionMode && String(options.method||"GET").toUpperCase()==="POST") {
+      try {
+        const project=await api("/api/project/export");
+        localStorage.setItem("trafficdesk.hosted_project",JSON.stringify(project));
+      } catch (error) { showToast(`Lokale Sicherung fehlgeschlagen: ${error.message}`); }
+    }
     return data;
   }
 
@@ -463,6 +469,12 @@
   async function start() {
     bindEvents();
     try {
+      const health=await api("/api/health");
+      app.sessionMode=!!health.session_mode;
+      if(app.sessionMode){
+        const previous=localStorage.getItem("trafficdesk.hosted_project");
+        if(previous){try{await api("/api/project/import",{method:"POST",body:previous});}catch(error){showToast(`Gespeicherten Arbeitsstand nicht geladen: ${error.message}`);}}
+      }
       app.boot = await api("/api/bootstrap");
       renderBootstrap();
       newEvent();

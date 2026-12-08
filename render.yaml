@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: nord-potsdam-verkehrsmanagement
+    runtime: python
+    region: frankfurt
+    branch: trafficdesk
+    plan: 0.5c-512mb
+    buildCommand: pip install -r requirements.txt
+    startCommand: python trafficdesk/server.py
+    healthCheckPath: /api/health
+    envVars:
+      - key: TRAFFICDESK_HOST
+        value: 0.0.0.0
+      - key: TRAFFICDESK_SESSION_WORKSPACES
+        value: "1"

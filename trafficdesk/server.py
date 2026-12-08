@@ -6,8 +6,11 @@ import json
 import math
 import mimetypes
 import os
+import re
 import sys
+from contextvars import ContextVar
 from functools import lru_cache
+from http.cookies import SimpleCookie
 from uuid import uuid4
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -22,7 +25,8 @@ WEB = ROOT / "web"
 STATE_FILE = ROOT / "data" / "workspace.json"
 WORKSPACE_KEYS = ("events", "measures", "strategies", "sensors")
 HOST = os.environ.get("TRAFFICDESK_HOST", "127.0.0.1")
-PORT = int(os.environ.get("TRAFFICDESK_PORT", "8765"))
+PORT = int(os.environ.get("TRAFFICDESK_PORT", os.environ.get("PORT", "8765")))
+SESSION_MODE = os.environ.get("TRAFFICDESK_SESSION_WORKSPACES") == "1"
 MODEL = TrafficModel()
 
 
@@ -34,13 +38,21 @@ def load_workspace() -> dict:
     return normalize_workspace({key: saved.get(key, []) if isinstance(saved.get(key), list) else [] for key in WORKSPACE_KEYS})
 
 
-WORKSPACE = load_workspace()
+LOCAL_WORKSPACE = load_workspace()
+ACTIVE_WORKSPACE: ContextVar[dict] = ContextVar("active_workspace", default=LOCAL_WORKSPACE)
+SESSION_WORKSPACES: dict[str, dict] = {}
+
+
+def current_workspace() -> dict:
+    return ACTIVE_WORKSPACE.get()
 
 
 def persist() -> None:
+    if SESSION_MODE:
+        return  # The browser retains each session project and can export a file.
     STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
     temporary = STATE_FILE.with_suffix(".tmp")
-    temporary.write_text(json.dumps(WORKSPACE, ensure_ascii=False, indent=2), encoding="utf-8")
+    temporary.write_text(json.dumps(current_workspace(), ensure_ascii=False, indent=2), encoding="utf-8")
     temporary.replace(STATE_FILE)
 
 
@@ -198,11 +210,11 @@ def _sensor_readings(event, minute, metrics=None):
 
 
 def _detectors():
-    return WORKSPACE.get("sensors", []) + [{"id":"TIME-001","type":"Uhrzeit","name":"Simulationsuhr","measures":["Uhrzeit"],"quality":1.0,"status":"simuliert"}]
+    return current_workspace().get("sensors", []) + [{"id":"TIME-001","type":"Uhrzeit","name":"Simulationsuhr","measures":["Uhrzeit"],"quality":1.0,"status":"simuliert"}]
 
 
 def _vbb_routes(bounds):
-    path=ROOT.parent/"archiv"/"nord_potsdam_verkehrsmanagement_v12"/"nord_potsdam_verkehrsmanagement"/"data"/"vbb_gtfs_routes.geojson"
+    path=ROOT/"data"/"vbb_gtfs_routes.geojson"
     if not path.exists(): return MODEL.transit_routes
     try: features=json.loads(path.read_text(encoding="utf-8")).get("features", [])
     except (OSError,json.JSONDecodeError): return MODEL.transit_routes
@@ -289,6 +301,22 @@ def _strategy_match(strategy, readings):
 class Handler(BaseHTTPRequestHandler):
     server_version = "NordPotsdamTrafficDesk/0.1"
 
+    def _activate_workspace(self):
+        if not SESSION_MODE:
+            return
+        cookie = SimpleCookie()
+        try:
+            cookie.load(self.headers.get("Cookie", ""))
+        except Exception:
+            pass
+        morsel = cookie.get("trafficdesk_session")
+        session_id = morsel.value if morsel and re.fullmatch(r"[0-9a-f]{32}", morsel.value) else None
+        if session_id not in SESSION_WORKSPACES:
+            session_id = uuid4().hex
+            SESSION_WORKSPACES[session_id] = normalize_workspace({key: [] for key in WORKSPACE_KEYS})
+            self._new_session_id = session_id
+        ACTIVE_WORKSPACE.set(SESSION_WORKSPACES[session_id])
+
     def log_message(self, fmt, *args):
         sys.stdout.write("[%s] %s\n" % (self.log_date_time_string(), fmt % args))
 
@@ -298,6 +326,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        if getattr(self, "_new_session_id", None):
+            secure = "; Secure" if self.headers.get("X-Forwarded-Proto") == "https" else ""
+            self.send_header("Set-Cookie", f"trafficdesk_session={self._new_session_id}; Path=/; HttpOnly; SameSite=Lax{secure}")
         if filename:
             self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
         self.send_header("X-Content-Type-Options", "nosniff")
@@ -314,19 +345,21 @@ class Handler(BaseHTTPRequestHandler):
             raise ValueError("Ungültiger JSON-Inhalt.") from exc
 
     def _event(self, event_id):
-        return next((e for e in WORKSPACE["events"] if e.get("id") == event_id), None)
+        return next((e for e in current_workspace()["events"] if e.get("id") == event_id), None)
 
     def _measure(self, measure_id):
-        return next((m for m in WORKSPACE["measures"] if m.get("id") == measure_id), None)
+        return next((m for m in current_workspace()["measures"] if m.get("id") == measure_id), None)
 
     def do_GET(self):
         parsed = urlparse(self.path)
+        if parsed.path.startswith("/api/"):
+            self._activate_workspace()
         if parsed.path == "/api/project/export":
-            self._send_json(project_document(WORKSPACE), filename="verkehrsmanagement-projekt.json")
+            self._send_json(project_document(current_workspace()), filename="verkehrsmanagement-projekt.json")
             return
         if parsed.path == "/api/bootstrap":
-            self._send_json({**_bootstrap_static(), "workspace": WORKSPACE, "detectors": _detectors(),
-                             "events": WORKSPACE["events"], "measures": WORKSPACE["measures"], "strategies": WORKSPACE["strategies"]})
+            self._send_json({**_bootstrap_static(), "workspace": current_workspace(), "detectors": _detectors(),
+                             "events": current_workspace()["events"], "measures": current_workspace()["measures"], "strategies": current_workspace()["strategies"]})
             return
         if parsed.path == "/api/state":
             qs = parse_qs(parsed.query)
@@ -335,15 +368,15 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError:
                 minute = 480
             selected_id = qs.get("event", [""])[0]
-            active_events = active_event_instances(WORKSPACE["events"], minute, qs.get("events", ["1"])[0] != "0")
+            active_events = active_event_instances(current_workspace()["events"], minute, qs.get("events", ["1"])[0] != "0")
             if selected_id: active_events = [e for e in active_events if e.get("id") == selected_id or e.get("template_id") == selected_id]
             event_metrics = MODEL._cached_metrics(minute, active_events, include_links=False) if active_events else None
             readings = _sensor_readings(active_events, minute, event_metrics)
             strategy_mode = qs.get("strategy", ["auto"])[0]
             requested_strategy = qs.get("strategy_id", [""])[0]
-            matches = [item for item in WORKSPACE["strategies"] if _strategy_match(item, readings)]
+            matches = [item for item in current_workspace()["strategies"] if _strategy_match(item, readings)]
             matches.sort(key=lambda item: (int(item.get("priority", 5)), item.get("name", "")))
-            strategy = next((item for item in WORKSPACE["strategies"] if item.get("id") == requested_strategy), None)
+            strategy = next((item for item in current_workspace()["strategies"] if item.get("id") == requested_strategy), None)
             if not strategy and matches:
                 strategy = matches[0]
             triggered = any(item.get("id") == strategy.get("id") for item in matches) if strategy else bool(matches)
@@ -353,7 +386,7 @@ class Handler(BaseHTTPRequestHandler):
                 action_strategies = [strategy] if strategy else []
             else:
                 action_strategies = []
-            measure_lookup = {item.get("id"): item for item in WORKSPACE["measures"]}
+            measure_lookup = {item.get("id"): item for item in current_workspace()["measures"]}
             applied_measures = {measure_id for item in action_strategies for measure_id in item.get("measure_ids", [])
                                 if measure_id in measure_lookup and measure_lookup[measure_id].get("enabled", True)}
             measure_instances = active_measure_instances([measure_lookup[measure_id] for measure_id in sorted(applied_measures)])
@@ -365,7 +398,7 @@ class Handler(BaseHTTPRequestHandler):
             state = MODEL.state(minute, active_events, strategy_on, map_case, measures=measure_instances)
             state["active_events"] = [{"id":e["id"],"template_id":e.get("template_id",e["id"]),"placement_id":e.get("placement_id"),"name":e["name"],"category":e.get("category", "Unplanbar")} for e in active_events]
             state["sensor_readings"] = readings
-            state["trigger_readings"] = _trigger_readings(readings, WORKSPACE["strategies"])
+            state["trigger_readings"] = _trigger_readings(readings, current_workspace()["strategies"])
             state["strategy_triggered"] = triggered
             state["active_strategies"] = [{"id": item["id"], "name": item["name"], "priority": item.get("priority", 5)} for item in matches]
             state["selected_strategy"] = {"id": strategy["id"], "name": strategy["name"]} if strategy else None
@@ -373,10 +406,11 @@ class Handler(BaseHTTPRequestHandler):
             self._send_json(state)
             return
         if parsed.path == "/api/health":
-            self._send_json({"ok": True, "network_links": len(MODEL.links), "synthetic_network": MODEL.synthetic_network})
+            self._send_json({"ok": True, "network_links": len(MODEL.links), "synthetic_network": MODEL.synthetic_network,
+                             "session_mode": SESSION_MODE})
             return
         if parsed.path == "/api/workspace":
-            self._send_json(WORKSPACE)
+            self._send_json(current_workspace())
             return
         if parsed.path.startswith("/api/"):
             self._send_json({"error": "API-Endpunkt nicht gefunden."}, 404)
@@ -406,6 +440,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         parsed = urlparse(self.path)
+        self._activate_workspace()
         try:
             body = self._read_json()
         except ValueError as exc:
@@ -414,10 +449,10 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if parsed.path == "/api/project/import":
                 imported = validate_project(body)
-                WORKSPACE.clear()
-                WORKSPACE.update(imported)
+                current_workspace().clear()
+                current_workspace().update(imported)
                 persist()
-                self._send_json({"ok": True, "counts": {key: len(WORKSPACE[key]) for key in WORKSPACE_KEYS}})
+                self._send_json({"ok": True, "counts": {key: len(current_workspace()[key]) for key in WORKSPACE_KEYS}})
                 return
             if parsed.path == "/api/events/save":
                 if not isinstance(body, dict) or not str(body.get("name", "")).strip():
@@ -452,18 +487,18 @@ class Handler(BaseHTTPRequestHandler):
                         raise ValueError(f"Ungültiger Sensorwert für {key}.")
                     clean_observations[key] = number
                 event_id = str(body.get("id") or f"evt-{uuid4().hex[:8]}")[:80]
-                previous = next((item for item in WORKSPACE["events"] if item.get("id") == event_id), None)
+                previous = next((item for item in current_workspace()["events"] if item.get("id") == event_id), None)
                 event = {"id": event_id, "name": str(body["name"]).strip()[:120], "description": str(body.get("description", ""))[:500], "category": category,
                          "scope": scope, "start": max(0, min(1439, int(body.get("start", 480)))), "duration": max(5, min(1440, int(body.get("duration", 60)))),
                          "enabled": bool(body.get("enabled", True)), "effects": clean_effects, "observations": clean_observations,
                          "placements": previous.get("placements", []) if previous and previous.get("scope") == scope else []}
                 if scope == "radius":
                     event["radius_m"] = max(100, min(10000, int(body.get("radius_m", 500))))
-                old = next((i for i, x in enumerate(WORKSPACE["events"]) if x.get("id") == event_id), None)
+                old = next((i for i, x in enumerate(current_workspace()["events"]) if x.get("id") == event_id), None)
                 if old is None:
-                    WORKSPACE["events"].append(event)
+                    current_workspace()["events"].append(event)
                 else:
-                    WORKSPACE["events"][old] = event
+                    current_workspace()["events"][old] = event
                 persist()
                 self._send_json({"ok": True, "event": event})
                 return
@@ -506,7 +541,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_json({"ok": True})
                 return
             if parsed.path == "/api/events/delete":
-                WORKSPACE["events"] = [x for x in WORKSPACE["events"] if x.get("id") != body.get("id")]
+                current_workspace()["events"] = [x for x in current_workspace()["events"] if x.get("id") != body.get("id")]
                 persist()
                 self._send_json({"ok": True})
                 return
@@ -521,8 +556,8 @@ class Handler(BaseHTTPRequestHandler):
                     node = min(nodes, key=lambda n: (MODEL.node_coords[n][0]-location[0])**2 + (MODEL.node_coords[n][1]-location[1])**2)
                     location = list(MODEL.node_coords[node])
                 nearest = MODEL.nearest_link(location[0], location[1])
-                sensor = {"id": str(body.get("id") or f"sensor-{len(WORKSPACE.get('sensors', []))+1}"), "type": sensor_type, "name": str(body.get("name") or sensor_type)[:100], "location": location, "edge_id": nearest["id"], "measures": body.get("measures", []), "status": "simuliert / verfügbar", "interval_min": 5, "capture_m": 150, "quality": 0.8}
-                WORKSPACE.setdefault("sensors", []).append(sensor); persist(); self._send_json({"ok": True, "sensor": sensor}); return
+                sensor = {"id": str(body.get("id") or f"sensor-{len(current_workspace().get('sensors', []))+1}"), "type": sensor_type, "name": str(body.get("name") or sensor_type)[:100], "location": location, "edge_id": nearest["id"], "measures": body.get("measures", []), "status": "simuliert / verfügbar", "interval_min": 5, "capture_m": 150, "quality": 0.8}
+                current_workspace().setdefault("sensors", []).append(sensor); persist(); self._send_json({"ok": True, "sensor": sensor}); return
             if parsed.path == "/api/measures/save":
                 if not isinstance(body, dict) or not str(body.get("name", "")).strip() or not body.get("category"):
                     raise ValueError("Name und Maßnahmenkategorie sind erforderlich.")
@@ -549,11 +584,11 @@ class Handler(BaseHTTPRequestHandler):
                     item["radius_m"] = max(100, min(10000, int(body.get("radius_m", 300))))
                 if previous and previous.get("conflict_group"):
                     item["conflict_group"] = previous["conflict_group"]
-                old = next((i for i, x in enumerate(WORKSPACE["measures"]) if x.get("id") == item["id"]), None)
+                old = next((i for i, x in enumerate(current_workspace()["measures"]) if x.get("id") == item["id"]), None)
                 if old is None:
-                    WORKSPACE["measures"].append(item)
+                    current_workspace()["measures"].append(item)
                 else:
-                    WORKSPACE["measures"][old] = item
+                    current_workspace()["measures"][old] = item
                 persist()
                 self._send_json({"ok": True, "measure": item})
                 return
@@ -594,15 +629,15 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_json({"ok": True})
                 return
             if parsed.path == "/api/measures/delete":
-                WORKSPACE["measures"] = [x for x in WORKSPACE["measures"] if x.get("id") != body.get("id")]
-                for strategy in WORKSPACE["strategies"]:
+                current_workspace()["measures"] = [x for x in current_workspace()["measures"] if x.get("id") != body.get("id")]
+                for strategy in current_workspace()["strategies"]:
                     strategy["measure_ids"] = [x for x in strategy.get("measure_ids", []) if x != body.get("id")]
                 persist()
                 self._send_json({"ok": True})
                 return
             if parsed.path == "/api/strategies/save":
                 item = dict(body)
-                item["id"] = str(item.get("id") or f"str-{len(WORKSPACE['strategies'])+1}")[:80]
+                item["id"] = str(item.get("id") or f"str-{len(current_workspace()['strategies'])+1}")[:80]
                 if not item.get("name"):
                     raise ValueError("Ein Strategiename ist erforderlich.")
                 item["name"] = str(item["name"])[:140]
@@ -633,17 +668,17 @@ class Handler(BaseHTTPRequestHandler):
                         value = float(rule.get("value"))
                         cleaned.append({"sensor_id": sensor["id"], "property": prop, "operator": operator, "value": value})
                     item[key] = cleaned
-                old = next((i for i, x in enumerate(WORKSPACE["strategies"]) if x.get("id") == item["id"]), None)
+                old = next((i for i, x in enumerate(current_workspace()["strategies"]) if x.get("id") == item["id"]), None)
                 if old is None:
-                    WORKSPACE["strategies"].append(item)
+                    current_workspace()["strategies"].append(item)
                 else:
-                    WORKSPACE["strategies"][old] = item
+                    current_workspace()["strategies"][old] = item
                 persist()
                 self._send_json({"ok": True, "strategy": item})
                 return
             if parsed.path == "/api/strategies/delete":
-                WORKSPACE["strategies"] = [x for x in WORKSPACE["strategies"] if x.get("id") != body.get("id")]
-                for event in WORKSPACE["events"]:
+                current_workspace()["strategies"] = [x for x in current_workspace()["strategies"] if x.get("id") != body.get("id")]
+                for event in current_workspace()["events"]:
                     if event.get("strategy_id") == body.get("id"):
                         event.pop("strategy_id", None)
                 persist()
