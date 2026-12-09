@@ -213,14 +213,14 @@
     $("#time-slider").value = String(Math.floor(app.minute / 5) * 5);
     $("#time-caption").textContent = `${minutesToTime(app.minute)} · ${formatHourLabel(app.minute)}`;
     refreshRoadStyle(); renderKpis(); renderDetections(); refreshEventMini(); renderStrategyControls(); renderEventsOnMap();
-    $("#model-note").textContent = `${app.current.model}. Nachfragegang, Kapazitätsannahmen, Shuttlelinien und Messwerte sind synthetisch; Straßenverläufe stammen aus ${app.boot.network_stats.synthetic ? "einem Beispieldatensatz" : "OpenStreetMap"}. Die ÖPNV-Auslastung ist ein Modellwert aus Netzbelastung, Tageszeit und Verspätung, keine Fahrgastzählung.`;
+    $("#model-note").textContent = `${app.current.model}. Nachfragegang, Kapazitätsannahmen, Shuttlelinien und Messwerte sind synthetisch; Straßenverläufe stammen aus ${app.boot.network_stats.synthetic ? "einem Beispieldatensatz" : "OpenStreetMap"}. Die Linklast summiert Flüsse über alle Straßenlinks und zählt Fahrzeuge mehrfach; sie ist keine reale Verkehrszählung. Die ÖPNV-Auslastung ist ein Modellwert aus Netzbelastung, Tageszeit und Verspätung, keine Fahrgastzählung.`;
   }
 
   function renderKpis() {
     const data = app.current;
     const current = data[app.mapCase] || data.managed;
     const definitions = [
-      ["Verkehrsstärke",current.flow,"Kfz/h", "↗", 0, "flow"],
+      ["Linklast im Netz",current.flow,"Modellwert", "↗", 0, "flow"],
       ["Auslastung",current.utilization,"%", "◫", -1, "utilization"],
       ["Ø Geschwindigkeit",current.speed,"km/h", "⌁", 1, "speed"],
       ["Reisezeit im Netz",current.travel_time,"Min. je Link", "◷", -1, "travel_time"],
@@ -234,7 +234,9 @@
       const delta = Number(m) - Number(b);
       const improvement = direction === 0 ? 0 : delta * direction;
       const cls = Math.abs(delta) < .05 ? "" : (improvement > 0 ? "delta-good" : "delta-bad");
-      return `<article class="kpi-card"><div class="kpi-top"><span>${name}</span><span class="kpi-icon">${icon}</span></div><div class="kpi-value">${Number(value).toLocaleString("de-DE",{maximumFractionDigits:1})}<span class="kpi-unit">${unit}</span></div><div class="kpi-compare"><span>Basis<b>${Number(b).toLocaleString("de-DE",{maximumFractionDigits:1})}</b></span><span>Ereignis<b>${Number(e).toLocaleString("de-DE",{maximumFractionDigits:1})}</b></span><span>${app.current.strategy_active?"Strategie aktiv":"Strategie aus"}</span><b class="${cls}">${Number(m).toLocaleString("de-DE",{maximumFractionDigits:1})}${Math.abs(delta)>.05?` · ${delta>0?"+":""}${delta.toFixed(1)}`:""}</b></div></article>`;
+      const digits=key==="travel_time"?2:1;
+      const format=x=>Number(x).toLocaleString("de-DE",{minimumFractionDigits:key==="travel_time"?2:0,maximumFractionDigits:digits});
+      return `<article class="kpi-card"><div class="kpi-top"><span>${name}</span><span class="kpi-icon">${icon}</span></div><div class="kpi-value">${format(value)}<span class="kpi-unit">${unit}</span></div><div class="kpi-compare"><span>Basis<b>${format(b)}</b></span><span>Ereignis<b>${format(e)}</b></span><span>${app.current.strategy_active?"Strategie aktiv":"Strategie aus"}</span><b class="${cls}">${format(m)}${Math.abs(delta)>.05?` · ${delta>0?"+":""}${delta.toFixed(digits)}`:""}</b></div></article>`;
     }).join("");
   }
 
@@ -511,7 +513,7 @@
     if(!rows.length){target.innerHTML='<span class="empty-note">Noch keine Vergleichsläufe aufgezeichnet.</span>';return;}
     app.selectedRunIds=app.selectedRunIds.filter(id=>rows.some(row=>row.id===id));
     const colors=["#63d5b0","#6ca9ff","#f5a85c","#c198ff","#f47772"];
-    const definitions=[["flow","Verkehrsstärke","Kfz/h"],["utilization","Auslastung","%"],["speed","Ø Geschwindigkeit","km/h"],["travel_time","Reisezeit im Netz","Min./Link"],["transit_delay","ÖPNV-Verspätung","Min."],["transit_occupancy","ÖPNV-Auslastung · Modell","%"],["bike_flow","Radverkehr","Rad/h je Zählstelle"],["bike_speed","Ø Radgeschwindigkeit","km/h"]];
+    const definitions=[["flow","Linklast im Netz","Modellwert"],["utilization","Auslastung","%"],["speed","Ø Geschwindigkeit","km/h"],["travel_time","Reisezeit im Netz","Min./Link"],["transit_delay","ÖPNV-Verspätung","Min."],["transit_occupancy","ÖPNV-Auslastung · Modell","%"],["bike_flow","Radverkehr","Rad/h je Zählstelle"],["bike_speed","Ø Radgeschwindigkeit","km/h"]];
     const ordered=[...rows].sort((a,b)=>{const ia=app.selectedRunIds.indexOf(a.id),ib=app.selectedRunIds.indexOf(b.id);return (ia<0?100+rows.indexOf(a):ia)-(ib<0?100+rows.indexOf(b):ib)});
     const legend=`<div class="comparison-legend">${rows.map((row,i)=>`<button type="button" class="run-chip ${app.selectedRunIds.includes(row.id)?"selected":""}" data-run="${row.id}" aria-pressed="${app.selectedRunIds.includes(row.id)}"><i style="background:${colors[i]}"></i><b>Lauf ${i+1}</b> ${escapeHtml(row.event)} · ${escapeHtml(row.strategy)}</button>`).join("")}</div>`;
     const selected=app.selectedRunIds.map(id=>rows.find(row=>row.id===id)).filter(Boolean);
@@ -522,9 +524,9 @@
       const x=minute=>42+minute/1380*536,y=value=>127-(value-low)/(high-low)*105;
       const grid=[0,1,2].map(n=>`<line x1="42" x2="578" y1="${22+n*52.5}" y2="${22+n*52.5}" stroke="#34464a" stroke-width="1"/>`).join("");
       const lines=traces.map(({i,points})=>`<polyline fill="none" stroke="${colors[i%colors.length]}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" points="${points.map(([minute,value])=>`${x(minute).toFixed(1)},${y(value).toFixed(1)}`).join(" ")}"/>`).join("");
-      return `<article class="comparison-chart"><div class="comparison-chart-head"><h3>${title} <small>${unit}</small></h3><button class="chart-expand icon-button" type="button" title="Graph vergrößern" aria-label="${title} vergrößern">⤢</button></div><svg viewBox="0 0 600 155" role="img" aria-label="Tagesverlauf ${title}">${grid}${lines}<text x="3" y="27">${high.toFixed(1)}</text><text x="3" y="130">${low.toFixed(1)}</text><text x="42" y="151">00:00</text><text x="172" y="151">06:00</text><text x="310" y="151">12:00</text><text x="449" y="151">18:00</text><text x="549" y="151">23:00</text></svg></article>`;
+      return `<article class="comparison-chart"><div class="comparison-chart-head"><h3>${title} <small>${unit}</small></h3><button class="chart-expand icon-button" type="button" title="Graph vergrößern" aria-label="${title} vergrößern">⤢</button></div><svg viewBox="0 0 600 155" role="img" aria-label="Tagesverlauf ${title}">${grid}${lines}<text x="3" y="27">${high.toFixed(key==="travel_time"?2:1)}</text><text x="3" y="130">${low.toFixed(key==="travel_time"?2:1)}</text><text x="42" y="151">00:00</text><text x="172" y="151">06:00</text><text x="310" y="151">12:00</text><text x="449" y="151">18:00</text><text x="549" y="151">23:00</text></svg></article>`;
     }).join("");
-    const details=ordered.map(row=>{const i=rows.indexOf(row),expanded=app.expandedRunIds.includes(row.id);return `<article class="run-detail"><div class="run-detail-head"><button class="run-expand" data-run="${row.id}" type="button" aria-expanded="${expanded}"><i style="background:${colors[i]}"></i><strong>Lauf ${i+1}</strong> ${escapeHtml(row.event)} · ${escapeHtml(row.strategy)} <span>${expanded?"⌃":"⌄"}</span></button><button class="run-csv button button-small" data-run="${row.id}" type="button">↓ CSV</button><button class="run-delete button button-small button-danger" data-run="${row.id}" type="button">Löschen</button></div>${expanded?`<div class="run-detail-body"><p>Aufgezeichnet um ${minutesToTime(row.minute||0)} · ${(row.series||[]).length} Stundenwerte</p>${definitions.map(([key,title,unit])=>`<span>${title}: <b>${Number(row.values?.[key]||0).toLocaleString("de-DE",{maximumFractionDigits:1})} ${unit}</b></span>`).join("")}</div>`:""}</article>`}).join("");
+    const details=ordered.map(row=>{const i=rows.indexOf(row),expanded=app.expandedRunIds.includes(row.id);return `<article class="run-detail"><div class="run-detail-head"><button class="run-expand" data-run="${row.id}" type="button" aria-expanded="${expanded}"><i style="background:${colors[i]}"></i><strong>Lauf ${i+1}</strong> ${escapeHtml(row.event)} · ${escapeHtml(row.strategy)} <span>${expanded?"⌃":"⌄"}</span></button><button class="run-csv button button-small" data-run="${row.id}" type="button">↓ CSV</button><button class="run-delete button button-small button-danger" data-run="${row.id}" type="button">Löschen</button></div>${expanded?`<div class="run-detail-body"><p>Aufgezeichnet um ${minutesToTime(row.minute||0)} · ${(row.series||[]).length} Stundenwerte</p>${definitions.map(([key,title,unit])=>`<span>${title}: <b>${Number(row.values?.[key]||0).toLocaleString("de-DE",{minimumFractionDigits:key==="travel_time"?2:0,maximumFractionDigits:key==="travel_time"?2:1})} ${unit}</b></span>`).join("")}</div>`:""}</article>`}).join("");
     target.innerHTML=`${legend}${selected.length?`<div class="comparison-charts">${charts}</div>`:'<p class="empty-note">Läufe oben anklicken, um ihre Kurven gemeinsam anzuzeigen.</p>'}<div class="run-details">${details}</div>`;
   }
   function handleComparisonClick(event){

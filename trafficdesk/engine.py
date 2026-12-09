@@ -419,7 +419,7 @@ class TrafficModel:
         target_id = next((item.get("edge_id") for item in active if item.get("edge_id") in self.link_index), self.target["id"])
         target = self.link_index[target_id]
         result = {"flow": round(total_flow), "utilization": round(float(np.mean(vc)) * 100, 1),
-                  "speed": round(weighted_speed, 1), "travel_time": round(travel_time, 1),
+                  "speed": round(weighted_speed, 1), "travel_time": round(travel_time, 2),
                   "queue": round(float(propagated.sum()), 1), "transit_delay": round(max(.2, transit_delay), 1),
                   "event_active": bool(active), "affected_count": int(np.count_nonzero(affected)),
                   "target_speed": round(float(speed[target]), 1), "target_vc": round(float(vc[target]), 2)}
@@ -527,7 +527,7 @@ class TrafficModel:
             transit_multiplier *= max(.1, 1 + float(measure.get("effects", {}).get("transit_delay_pct", 0)) / 100)
         transit_delay = round(max(.2, transit_delay * transit_multiplier), 1)
         target_data = prelim.get(next((item.get("edge_id") for item in active_events if item.get("edge_id")), self.target["id"]), prelim[self.target["id"]])
-        result = {"flow": round(total_flow), "utilization": round(mean_vc * 100, 1), "speed": round(weighted_speed, 1), "travel_time": round(travel_time, 1), "queue": round(queue_total, 1), "transit_delay": round(transit_delay, 1), "event_active": active, "affected_count": len(affected), "target_speed": round(float(target_data["speed"]), 1), "target_vc": round(float(target_data["vc"]), 2)}
+        result = {"flow": round(total_flow), "utilization": round(mean_vc * 100, 1), "speed": round(weighted_speed, 1), "travel_time": round(travel_time, 2), "queue": round(queue_total, 1), "transit_delay": round(transit_delay, 1), "event_active": active, "affected_count": len(affected), "target_speed": round(float(target_data["speed"]), 1), "target_vc": round(float(target_data["vc"]), 2)}
         result["transit_occupancy"] = _transit_occupancy(minute, result["utilization"], result["transit_delay"])
         if include_links:
             features = []
