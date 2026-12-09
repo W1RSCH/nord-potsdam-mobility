@@ -38,6 +38,7 @@
 #record-scenario:disabled{opacity:.6;cursor:progress}
 .nav-subitem{margin-left:20px;padding-top:6px;padding-bottom:6px;font-size:11px}
 .sensor-list{display:grid;gap:8px;margin-top:12px}
+.sensor-explanation{color:#93aaa2;font-size:11px;line-height:1.55;margin:12px 0 0}.sidebar-layers #lsa-count{color:#efc572;font-size:10px;margin-left:4px}
 .sensor-card{display:flex;align-items:center;gap:10px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
 .sensor-card>div{flex:1;min-width:0}.sensor-card strong,.sensor-card small{display:block}.sensor-card small{margin-top:4px;color:var(--muted);font-size:10px}.sensor-card label{white-space:nowrap;font-size:11px}.sensor-card input{accent-color:var(--mint)}
 .sensor-popup{display:grid;gap:7px;min-width:180px;color:#172125}.sensor-popup strong{font-size:13px}.sensor-popup small{font-size:11px}.sensor-popup label{font-size:11px}.sensor-popup button{border:0;border-radius:6px;background:#a94040;color:white;padding:5px 8px}

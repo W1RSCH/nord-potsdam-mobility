@@ -11,6 +11,8 @@ from urllib.request import HTTPCookieProcessor, Request, build_opener
 
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "trafficdesk"))
+import server
 
 
 class HostedSessionTests(unittest.TestCase):
@@ -66,3 +68,30 @@ class HostedSessionTests(unittest.TestCase):
             except subprocess.TimeoutExpired:
                 process.kill()
                 process.wait(timeout=5)
+
+
+class SensorModelTests(unittest.TestCase):
+    def test_camera_detects_nearby_disruption_only(self):
+        location = list(server.MODEL.target["coords"][0])
+        workspace = {"sensors": [
+            {"id": "near", "type": "Videodetektion / Kamera", "location": location,
+             "edge_id": server.MODEL.target["id"], "capture_m": 150,
+             "measures": ["Verkehrslage", "Störung"]},
+            {"id": "far", "type": "Videodetektion / Kamera", "location": [12.0, 51.0],
+             "edge_id": "elsewhere", "capture_m": 150,
+             "measures": ["Verkehrslage", "Störung"]},
+        ]}
+        event = {"id": "test-event", "scope": "road", "location": location,
+                 "edge_id": server.MODEL.target["id"], "enabled": True,
+                 "start": 0, "duration": 1440,
+                 "effects": {"speed_pct": -40, "capacity_pct": -50, "demand_pct": 80}}
+        token = server.ACTIVE_WORKSPACE.set(workspace)
+        try:
+            readings = server._sensor_readings([event], 480)
+        finally:
+            server.ACTIVE_WORKSPACE.reset(token)
+        values = {(item["sensor_id"], item["property"]): item["value"] for item in readings}
+        self.assertEqual(values[("near", "Verkehrslage")], 2)
+        self.assertEqual(values[("near", "Störung")], 1)
+        self.assertEqual(values[("far", "Verkehrslage")], 0)
+        self.assertEqual(values[("far", "Störung")], 0)

@@ -6,7 +6,7 @@
   const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
   const minutesToTime = (minutes) => `${String(Math.floor(minutes / 60) % 24).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
   const timeToMinutes = (value) => { const [h, m] = String(value || "08:00").split(":").map(Number); return Math.max(0, Math.min(1439, h * 60 + (m || 0))); };
-  const app = {boot:null, map:null, roadsLayer:null, sensorLayer:null, eventLayer:null, measureLayer:null, routeLayer:null, current:null, minute:480, eventId:"", eventsEnabled:localStorage.getItem("trafficdesk.events_enabled")!=="false", mapCase:"managed", mapMetric:"speed", strategyMode:"auto", sessionMode:false, running:false, busy:false, playTimer:null, eventPlacementDraft:null, measurePlacementDraft:null, expandedEvent:null, expandedMeasure:null, selectedEvent:null, selectedStrategy:null, selectedMeasure:null, selectedRunIds:[], expandedRunIds:[], toastTimer:null};
+  const app = {boot:null, map:null, roadsLayer:null, signalLayer:null, sensorLayer:null, eventLayer:null, measureLayer:null, routeLayers:null, current:null, minute:480, eventId:"", eventsEnabled:localStorage.getItem("trafficdesk.events_enabled")!=="false", mapCase:"managed", mapMetric:"speed", strategyMode:"auto", sessionMode:false, running:false, busy:false, playTimer:null, eventPlacementDraft:null, measurePlacementDraft:null, expandedEvent:null, expandedMeasure:null, selectedEvent:null, selectedStrategy:null, selectedMeasure:null, selectedRunIds:[], expandedRunIds:[], toastTimer:null};
 
   async function api(url, options = {}) {
     const response = await fetch(url, {headers:{"Content-Type":"application/json"}, ...options});
@@ -49,7 +49,8 @@
     app.eventLayer = L.layerGroup().addTo(app.map);
     app.measureLayer = L.layerGroup().addTo(app.map);
     app.sensorLayer = L.layerGroup().addTo(app.map);
-    app.routeLayer = L.layerGroup();
+    app.routeLayers = null;
+    app.signalLayer = new SignalCanvas(app.boot.lsa_signals || []);
     function placeAt(latlng) {
       if (app.sensorDraft) { const draft = app.sensorDraft; app.sensorDraft = null; app.map.getContainer().style.cursor=""; $("#map-hint").classList.remove("active"); api("/api/sensors/save", {method:"POST",body:JSON.stringify({...draft,location:[latlng.lng,latlng.lat]})}).then(async()=>{await reloadWorkspace(); renderSensors(); showToast("Sensor am zulässigen Standort gespeichert");}).catch(e=>showToast(e.message)); return; }
       if (app.eventPlacementDraft) { const draft=app.eventPlacementDraft;app.eventPlacementDraft=null;app.map.getContainer().style.cursor="";$("#map-hint").classList.remove("active");api("/api/events/placements/save",{method:"POST",body:JSON.stringify({...draft,location:[latlng.lng,latlng.lat]})}).then(async()=>{await reloadWorkspace();app.expandedEvent=draft.event_id;renderBootstrap();await refreshAfterCurrent();showToast("Ereignisplatzierung gespeichert");}).catch(e=>showToast(e.message));return; }
@@ -117,7 +118,6 @@
     app.sensorLayer.clearLayers();
     for (const sensor of app.boot.detectors) {
       if (!sensor.location) continue;
-      if (sensor.type.includes("LSA") && !$("#layer-lsa")?.checked) continue;
       const color = sensor.enabled===false ? "#687a78" : sensor.type === "Wetterstation" ? "#60a5fa" : sensor.type === "LSA-Status" ? "#f87171" : sensor.type === "Netzwerkmonitor" ? "#c084fc" : "#63d5b0";
       const marker = L.circleMarker([sensor.location[1], sensor.location[0]], {radius:7, color, weight:1.5, fillColor:color, fillOpacity:.85, renderer:L.canvas()});
       marker.bindPopup(`<div class="sensor-popup"><strong>${escapeHtml(sensor.name)}</strong><small>${escapeHtml(sensor.type)} · ${escapeHtml((sensor.measures||[]).join(", "))}</small><label><input type="checkbox" ${sensor.enabled===false?"":"checked"}> Aktiv</label><button type="button">Löschen</button></div>`);
@@ -141,17 +141,34 @@
     $("#map-legend").innerHTML = `<div class="legend-title">${app.mapMetric === "speed" ? "GESCHWINDIGKEIT" : app.mapMetric === "vc" ? "AUSLASTUNG · MODELL" : "RÜCKSTAU · MODELL"}</div>${labels.map(([color,label])=>`<div class="legend-row"><i class="legend-swatch" style="background:${color}"></i>${label}</div>`).join("")}<div class="legend-row" style="margin-top:8px"><i class="sensor-dot" style="width:7px;height:7px"></i>Synthetischer Detektor</div>`;
   }
   function renderRoutes() {
-    if (!app.routeLayer) return;
-    app.routeLayer.clearLayers();
-    for (const route of app.boot.transit_routes || []) {
-      const mode=String(route.mode||"bus").toLowerCase();
-      const layerId=({sbahn:"layer-sbahn",s_bahn:"layer-sbahn",regional:"layer-regional",r_bahn:"layer-regional",tram:"layer-tram",bus:"layer-bus"})[mode]||"layer-bus"; if(!$("#"+layerId)?.checked)continue;
-      const line = L.polyline(route.coordinates.map(([lon,lat]) => [lat,lon]), {color:route.color||"#63d5b0",weight:2.6,opacity:.82,renderer:L.canvas()});
-      line.bindTooltip(`${escapeHtml(route.name)} · ${escapeHtml(route.mode||"ÖPNV")}`); line.addTo(app.routeLayer);
+    if (!app.map) return;
+    if (!app.routeLayers) {
+      const groups = {sbahn:[],regional:[],tram:[],bus:[]};
+      const names = {sbahn:"S-Bahn",regional:"Regionalbahn",tram:"Tram",bus:"Bus"};
+      const colors = {sbahn:"#ef6251",regional:"#ad83e6",tram:"#f4a04f",bus:"#5faaff"};
+      for (const route of app.boot.transit_routes || []) {
+        const mode = ({s_bahn:"sbahn",r_bahn:"regional"})[String(route.mode||"").toLowerCase()] || String(route.mode||"bus").toLowerCase();
+        if (groups[mode] && route.coordinates?.length > 1)
+          groups[mode].push(route.coordinates.map(([lon,lat]) => [lat,lon]));
+      }
+      app.routeLayers = Object.fromEntries(Object.entries(groups).map(([mode,lines]) => {
+        const layer = lines.length ? L.polyline(lines,{color:colors[mode],weight:2.7,opacity:.85,renderer:L.canvas()}) : null;
+        layer?.bindTooltip(`${names[mode]} · ${lines.length} Linien`);
+        return [mode,layer];
+      }));
     }
-    const anyVisible = ["layer-sbahn","layer-regional","layer-tram","layer-bus"].some(id => $("#"+id).checked);
-    if (anyVisible && !app.map.hasLayer(app.routeLayer)) app.routeLayer.addTo(app.map);
-    if (!anyVisible && app.map.hasLayer(app.routeLayer)) app.map.removeLayer(app.routeLayer);
+    for (const [mode,layer] of Object.entries(app.routeLayers)) {
+      if (!layer) continue;
+      const checked = $("#layer-"+mode)?.checked;
+      if (checked && !app.map.hasLayer(layer)) layer.addTo(app.map);
+      else if (!checked && app.map.hasLayer(layer)) app.map.removeLayer(layer);
+    }
+  }
+  function renderSignals() {
+    if (!app.signalLayer || !app.map) return;
+    const checked = $("#layer-lsa").checked;
+    if (checked && !app.map.hasLayer(app.signalLayer)) app.signalLayer.addTo(app.map);
+    else if (!checked && app.map.hasLayer(app.signalLayer)) app.map.removeLayer(app.signalLayer);
   }
 
   function renderBootstrap() {
@@ -161,7 +178,8 @@
     $("#source-status").textContent = stats.source_status;
     $("#source-meta").textContent = stats.synthetic ? "Karte: schematisch · Verkehr: synthetisch" : `OSM-Datenstand ${stats.osm_base || "lokaler Auszug"} · Verkehr: synthetisch`;
     $("#network-meta").textContent = `${stats.links.toLocaleString("de-DE")} gerichtete Links · ${stats.nodes.toLocaleString("de-DE")} Knoten`;
-    renderEventList(); renderStrategyList(); renderMeasures(); if (!app.map) initMap(); else renderEventsOnMap(); renderSensors(); renderSensorList(); renderMeasuresOnMap(); renderRoutes(); refreshEventMini();
+    $("#lsa-count").textContent=String(app.boot.lsa_signals?.length||0);
+    renderEventList(); renderStrategyList(); renderMeasures(); if (!app.map) initMap(); else renderEventsOnMap(); renderSensors(); renderSensorList(); renderMeasuresOnMap(); renderRoutes(); renderSignals(); refreshEventMini();
   }
 
   function formatHourLabel(minute) {
@@ -404,7 +422,7 @@
     $("#project-file").addEventListener("change",async(event)=>{const file=event.target.files?.[0];if(!file)return;try{await loadProjectDocument(JSON.parse(await file.text()));}catch(e){showToast(`Datei konnte nicht geladen werden: ${e.message}`);}finally{event.target.value="";}});
     $$(".nav-item").forEach((button) => button.addEventListener("click", () => setScreen(button.dataset.screen)));
     $("#events-enabled").addEventListener("change",async(event)=>{app.eventsEnabled=event.target.checked;localStorage.setItem("trafficdesk.events_enabled",String(app.eventsEnabled));renderBootstrap();await refreshAfterCurrent();});
-    ["layer-lsa","layer-sbahn","layer-regional","layer-tram","layer-bus"].forEach(id=>$("#"+id).addEventListener("change",()=>{if(id==="layer-lsa")renderSensors();else renderRoutes();}));
+    ["layer-lsa","layer-sbahn","layer-regional","layer-tram","layer-bus"].forEach(id=>$("#"+id).addEventListener("change",()=>{if(id==="layer-lsa")renderSignals();else renderRoutes();}));
     const toggleSidebar=()=>{$(".app-shell").classList.toggle("sidebar-collapsed");setTimeout(()=>app.map?.invalidateSize(),180);};
     $("#sidebar-close").addEventListener("click",toggleSidebar);
     $("#sidebar-reopen").addEventListener("click",toggleSidebar);

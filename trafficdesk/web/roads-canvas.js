@@ -81,4 +81,59 @@
     }
   });
   window.RoadCanvas = RoadCanvas;
+
+  const SignalCanvas = L.Layer.extend({
+    initialize(signals) {
+      this._points = signals.map(signal => ({location:signal.location, projected:project(signal.location)}));
+      this._frame = 0;
+    },
+    onAdd(map) {
+      this._map = map;
+      this._canvas = L.DomUtil.create("canvas", "traffic-signals-canvas");
+      this._canvas.style.position = "absolute";
+      this._canvas.style.pointerEvents = "none";
+      map.getPanes().overlayPane.appendChild(this._canvas);
+      map.on("moveend zoomend resize", this.redraw, this);
+      this.redraw();
+    },
+    onRemove(map) {
+      map.off("moveend zoomend resize", this.redraw, this);
+      cancelAnimationFrame(this._frame);
+      this._canvas.remove();
+      this._map = null;
+    },
+    redraw() {
+      if (!this._map || this._frame) return;
+      this._frame = requestAnimationFrame(() => { this._frame = 0; this._draw(); });
+    },
+    _draw() {
+      const map = this._map, size = map.getSize(), canvas = this._canvas;
+      if (!size.x || !size.y) return;
+      L.DomUtil.setPosition(canvas, L.point(0, 0));
+      canvas.style.width = `${size.x}px`;
+      canvas.style.height = `${size.y}px`;
+      if (canvas.width !== size.x || canvas.height !== size.y) {
+        canvas.width = size.x;
+        canvas.height = size.y;
+      }
+      const ctx = canvas.getContext("2d", {alpha:true});
+      ctx.clearRect(0, 0, size.x, size.y);
+      const bounds = map.getBounds().pad(.05), scale = 2 ** map.getZoom(), origin = map.getPixelOrigin();
+      const radius = map.getZoom() >= 14 ? 4.5 : 3.2;
+      ctx.fillStyle = "#ffc86a";
+      ctx.strokeStyle = "#28302d";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      for (const point of this._points) {
+        if (!bounds.contains([point.location[1], point.location[0]])) continue;
+        const x = point.projected[0] * scale - origin.x;
+        const y = point.projected[1] * scale - origin.y;
+        ctx.moveTo(x + radius, y);
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+      }
+      ctx.fill();
+      ctx.stroke();
+    }
+  });
+  window.SignalCanvas = SignalCanvas;
 })();

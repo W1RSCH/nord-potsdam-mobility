@@ -23,7 +23,7 @@
         <button class="nav-item" data-screen="strategies"><span class="nav-icon">◈</span><span>Strategien &amp; Maßnahmen</span></button>
       </nav>
       <div class="side-divider"></div>
-      <div class="side-heading">LAYER</div><div class="sidebar-layers"><label><input id="layer-lsa" type="checkbox" checked> LSA-Anlagen</label><details open><summary>ÖPNV</summary><label><input id="layer-sbahn" type="checkbox" checked> S-Bahn</label><label><input id="layer-regional" type="checkbox" checked> R-Bahn</label><label><input id="layer-tram" type="checkbox" checked> Tram</label><label><input id="layer-bus" type="checkbox" checked> Bus</label></details></div>
+      <div class="side-heading">LAYER</div><div class="sidebar-layers"><label><input id="layer-lsa" type="checkbox" checked> LSA-Anlagen <small id="lsa-count"></small></label><details open><summary>ÖPNV</summary><label><input id="layer-sbahn" type="checkbox" checked> S-Bahn</label><label><input id="layer-regional" type="checkbox" checked> R-Bahn</label><label><input id="layer-tram" type="checkbox" checked> Tram</label><label><input id="layer-bus" type="checkbox" checked> Bus</label></details></div>
       <div class="side-heading">STRATEGIEN</div><div id="sidebar-strategies" class="sidebar-strategies"></div>
       <div class="event-mini" id="event-mini"></div>
       <div class="side-divider"></div>
@@ -83,7 +83,7 @@
         <div class="model-note" id="model-note">Modell: vereinfachtes Link- und Knotenmodell mit Rückstauausbreitung. Tagesgang und Sensorwerte sind synthetisch.</div>
       </section>
 
-      <section id="screen-sensors" class="screen"><div class="section-intro"><div><span class="panel-kicker">MESSSTELLEN</span><h2>Sensoren</h2><p>Sensoren auf der Karte setzen, aktivieren oder entfernen.</p></div><button id="sensor-add-list" class="button button-primary">＋ Sensor hinzufügen</button></div><div id="sensor-list" class="sensor-list"></div></section>
+      <section id="screen-sensors" class="screen"><div class="section-intro"><div><span class="panel-kicker">MESSSTELLEN</span><h2>Sensoren</h2><p>Sensoren auf der Karte setzen, aktivieren oder entfernen.</p></div><button id="sensor-add-list" class="button button-primary">＋ Sensor hinzufügen</button></div><div id="sensor-list" class="sensor-list"></div><p class="sensor-explanation">Kamera · Verkehrslage: 0 = frei, 1 = dicht, 2 = stark gestört. Störung: 0 = nein, 1 = starke lokale Beeinträchtigung. Alle Werte sind modellierte, standortbezogene Detektionen und keine Live-Kameradaten.</p></section>
 
       <section id="screen-events" class="screen">
         <div class="section-intro"><div><span class="panel-kicker">EREIGNISMANAGEMENT · MARZ FB 6</span><h2>Ereigniskalender</h2><p>Ereignistypen definieren Wirkungen. Lokale Typen können mehrfach auf der Karte platziert werden.</p></div><button id="new-event" class="button button-primary">＋ Ereignistyp</button></div>

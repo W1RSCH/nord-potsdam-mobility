@@ -169,22 +169,52 @@ def _sensor_readings(event, minute, metrics=None):
     if "hybrid" in etypes: values.update({"Kommunikationsstatus": 0, "Heartbeat-Anzahl": 0})
     base_values = dict(values)
     generic_events = [e for e in events if e.get("scope") in {"area", "radius", "road", "bridge"}]
-    if generic_events and metrics:
-        speed = float(metrics.get("target_speed", metrics.get("speed", 42)))
-        occupancy = float(metrics.get("target_vc", metrics.get("utilization", 56) / 100)) * 100
-        values.update({"Geschwindigkeit": speed, "speed": speed, "Auslastung": occupancy, "occupancy": occupancy,
-                       "Kapazität": occupancy, "Belegung": occupancy, "Verkehrsstärke": float(metrics.get("flow", 0)) / max(len(MODEL.links), 1),
-                       "Reisezeit": float(metrics.get("travel_time", 6)), "Verspätung": float(metrics.get("transit_delay", 1)),
-                       "Verkehrslage": int(occupancy >= 85), "Störung": int(occupancy >= 100)})
     values["Uhrzeit"] = minute
     values["Radverkehr"] = MODEL._bike_metrics(minute, events)["bike_flow"]
     result=[]
-    event_links = [(item, MODEL._event_links(item)) for item in generic_events]
+    event_links = [(item, set() if item.get("scope") == "area" else MODEL._event_links(item)) for item in generic_events]
     for sensor in _detectors():
         if sensor.get("enabled") is False:
             continue
-        relevant = [item for item, links in event_links if item.get("scope") == "area" or sensor.get("edge_id") in links]
-        sensor_values = dict(values if relevant or not generic_events else base_values)
+        location = sensor.get("location")
+        relevant = []
+        for item, links in event_links:
+            if item.get("scope") == "area" or sensor.get("edge_id") in links:
+                relevant.append(item)
+                continue
+            center = item.get("location")
+            if not (location and center):
+                continue
+            dx = (float(location[0]) - float(center[0])) * 111195 * math.cos(math.radians(float(center[1])))
+            dy = (float(location[1]) - float(center[1])) * 111195
+            capture = float(sensor.get("capture_m", 150))
+            radius = float(item.get("radius_m", 0)) if item.get("scope") == "radius" else 0
+            if math.hypot(dx, dy) <= radius + capture:
+                relevant.append(item)
+        sensor_values = dict(base_values)
+        if relevant:
+            demand_factor = capacity_factor = speed_factor = 1.0
+            for item in relevant:
+                effect = item.get("effects", {})
+                demand_factor *= max(.1, 1 + float(effect.get("demand_pct", 0)) / 100)
+                capacity_factor *= max(.02, 1 + float(effect.get("capacity_pct", 0)) / 100)
+                speed_factor *= max(.05, 1 + float(effect.get("speed_pct", 0)) / 100)
+                lanes_closed = effect.get("lanes_closed", "0")
+                if lanes_closed == "all":
+                    capacity_factor *= .02
+                elif str(lanes_closed).isdigit() and int(lanes_closed):
+                    capacity_factor *= max(.02, 1 - int(lanes_closed) / 2)
+            occupancy = min(250.0, 56.0 * demand_factor / max(capacity_factor, .01))
+            speed = max(4.0, 42.0 * speed_factor * (1 - .68 * max(0, occupancy / 100 - .65)))
+            traffic_state = 2 if occupancy >= 120 or speed < 15 else (1 if occupancy >= 85 else 0)
+            sensor_values.update({"Geschwindigkeit": round(speed, 1), "speed": round(speed, 1),
+                                  "Auslastung": round(occupancy, 1), "occupancy": round(occupancy, 1),
+                                  "Kapazität": round(occupancy, 1), "Belegung": round(occupancy, 1),
+                                  "Verkehrsstärke": round(min(480 * demand_factor, 480 * capacity_factor * 1.18), 1),
+                                  "Reisezeit": round(6 * 42 / speed, 1), "Verkehrslage": traffic_state,
+                                  "Störung": int(traffic_state == 2)})
+            if metrics:
+                sensor_values["Verspätung"] = float(metrics.get("transit_delay", 1))
         sensor_values["Uhrzeit"] = minute
         sensor_values["Radverkehr"] = values["Radverkehr"]
         for item in relevant:
@@ -235,6 +265,16 @@ def _vbb_routes(bounds):
     return list(routes_by_id.values()) or MODEL.transit_routes
 
 
+def _lsa_signals():
+    path = ROOT / "data" / "lsa_signals.json"
+    try:
+        source = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return []
+    nodes = set(MODEL.graph)
+    return [signal for signal in source.get("signals", []) if signal.get("id") in nodes]
+
+
 @lru_cache(maxsize=1)
 def _bootstrap_static():
     network = MODEL.geojson()
@@ -250,7 +290,8 @@ def _bootstrap_static():
         except (OSError, json.JSONDecodeError):
             pass
         source_status = "OpenStreetMap-Netz, Kapazitäten und Tagesnachfrage modelliert"
-    return {"network": network, "bounds": bounds, "transit_routes": _vbb_routes(bounds), "target_link": MODEL.target["id"],
+    return {"network": network, "bounds": bounds, "transit_routes": _vbb_routes(bounds),
+            "lsa_signals": _lsa_signals(), "target_link": MODEL.target["id"],
             "network_stats": {"links": len(MODEL.links), "nodes": MODEL.graph.number_of_nodes(), "synthetic": MODEL.synthetic_network,
                               "source_status": source_status, "osm_base": osm_stamp}}
 
