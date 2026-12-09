@@ -166,6 +166,9 @@
   }
   function renderSignals() {
     if (!app.signalLayer || !app.map) return;
+    const outages = app.current?.affected_lsa_signals || [];
+    app.signalLayer.setOutages(outages);
+    $("#lsa-count").textContent = `${app.boot.lsa_signals?.length || 0}${outages.length ? ` · ${outages.length} gestört` : ""}`;
     const checked = $("#layer-lsa").checked;
     if (checked && !app.map.hasLayer(app.signalLayer)) app.signalLayer.addTo(app.map);
     else if (!checked && app.map.hasLayer(app.signalLayer)) app.map.removeLayer(app.signalLayer);
@@ -212,7 +215,7 @@
     $("#fullscreen-clock").textContent = minutesToTime(app.minute);
     $("#time-slider").value = String(Math.floor(app.minute / 5) * 5);
     $("#time-caption").textContent = `${minutesToTime(app.minute)} · ${formatHourLabel(app.minute)}`;
-    refreshRoadStyle(); renderKpis(); renderDetections(); refreshEventMini(); renderStrategyControls(); renderEventsOnMap();
+    refreshRoadStyle(); renderKpis(); renderDetections(); refreshEventMini(); renderStrategyControls(); renderEventsOnMap(); renderSignals();
     $("#model-note").textContent = `${app.current.model}. Nachfragegang, Kapazitätsannahmen, Shuttlelinien und Messwerte sind synthetisch; Straßenverläufe stammen aus ${app.boot.network_stats.synthetic ? "einem Beispieldatensatz" : "OpenStreetMap"}. Die Linklast summiert Flüsse über alle Straßenlinks und zählt Fahrzeuge mehrfach; sie ist keine reale Verkehrszählung. Die ÖPNV-Auslastung ist ein Modellwert aus Netzbelastung, Tageszeit und Verspätung, keine Fahrgastzählung.`;
   }
 
@@ -288,6 +291,7 @@
     const effects=event.effects||{}; for(const key of ["speed_pct","capacity_pct","demand_pct","transit_delay_min","bike_flow_pct","bike_speed_pct"])form.elements[key].value=effects[key]??0;
     form.elements.lanes_closed.value=effects.lanes_closed??"0"; form.elements.radius_m.value=event.radius_m||500;
     const observations=event.observations||{}; for(const key of ["temperature_c","precipitation_mm_h","road_state","lsa_status","communication_status"])form.elements[key].value=observations[key]??"";
+    form.elements.lsa_impact.value=event.lsa_impact||"all";
     $("#event-radius-field").classList.toggle("hidden",scope!=="radius");
     $("#event-form-title").textContent = event.name; $("#delete-event").classList.remove("hidden");
     renderEventList(); setScreen("events");
@@ -384,7 +388,7 @@
     const effects={lanes_closed:form.elements.lanes_closed.value};
     for(const key of ["speed_pct","capacity_pct","demand_pct","transit_delay_min","bike_flow_pct","bike_speed_pct"])effects[key]=Number(form.elements[key].value);
     const observations={};for(const key of ["temperature_c","precipitation_mm_h","road_state","lsa_status","communication_status"])if(form.elements[key].value!=="")observations[key]=Number(form.elements[key].value);
-    return {id:form.elements.id.value || undefined,name:form.elements.name.value.trim(),category:form.elements.category.value,description:form.elements.description.value.trim(),scope:form.elements.scope.value,radius_m:Number(form.elements.radius_m.value),start:timeToMinutes(form.elements.start_time.value),duration:Number(form.elements.duration.value),enabled:form.elements.enabled.checked,effects,observations};
+    return {id:form.elements.id.value || undefined,name:form.elements.name.value.trim(),category:form.elements.category.value,description:form.elements.description.value.trim(),scope:form.elements.scope.value,radius_m:Number(form.elements.radius_m.value),start:timeToMinutes(form.elements.start_time.value),duration:Number(form.elements.duration.value),enabled:form.elements.enabled.checked,effects,observations,lsa_impact:form.elements.lsa_impact.value};
   }
   function savedRuns() {
     try { const runs=JSON.parse(localStorage.getItem("trafficdesk.runs")||"[]"); return Array.isArray(runs) ? runs.slice(-5) : []; }

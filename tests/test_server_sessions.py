@@ -71,6 +71,16 @@ class HostedSessionTests(unittest.TestCase):
 
 
 class SensorModelTests(unittest.TestCase):
+    def test_local_and_regional_lsa_outages_mark_signal_points(self):
+        signal = server._lsa_signals()[0]
+        event = {"scope": "radius", "location": signal["location"], "radius_m": 1800,
+                 "observations": {"lsa_status": 0}, "lsa_impact": "nearest"}
+        self.assertEqual(server._affected_lsa_signals([event]), [signal["id"]])
+        event["lsa_impact"] = "all"
+        self.assertGreater(len(server._affected_lsa_signals([event])), 1)
+        event["observations"]["lsa_status"] = 1
+        self.assertEqual(server._affected_lsa_signals([event]), [])
+
     def test_camera_detects_nearby_disruption_only(self):
         location = list(server.MODEL.target["coords"][0])
         workspace = {"sensors": [

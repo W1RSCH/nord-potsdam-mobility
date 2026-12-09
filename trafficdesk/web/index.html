@@ -111,6 +111,7 @@
             <label>Niederschlag (mm/h, optional)<input name="precipitation_mm_h" type="number" min="0" max="100" step="0.1" placeholder="Unverändert"></label>
             <label>Fahrbahnzustand<select name="road_state"><option value="">Unverändert</option><option value="0">Frei</option><option value="1">Glatt</option></select></label>
             <label>LSA-Status<select name="lsa_status"><option value="">Unverändert</option><option value="1">In Betrieb</option><option value="0">Ausfall</option></select></label>
+            <label>Betroffene LSA-Punkte<select name="lsa_impact"><option value="all">Alle im Wirkungsgebiet</option><option value="nearest">Nur nächster LSA-Punkt</option></select></label>
             <label>Kommunikationsstatus<select name="communication_status"><option value="">Unverändert</option><option value="1">Verfügbar</option><option value="0">Ausfall</option></select></label>
           </div><div class="form-actions"><button type="button" id="delete-event" class="button button-danger hidden">Löschen</button><span class="form-spacer"></span><button type="submit" class="button button-primary">Speichern</button></div></form></div>
         <div class="card info-card"><strong>Automatische Detektion</strong><p>Regeln werten synthetische Messreihen aus. Übernommene Detektionsmeldungen erscheinen als Simulationszustand mit Verfahren, Ergebnisgüte und Verfahrensgüte. Eine regionale Kommunikationsanomalie wird als Verdacht dargestellt und beweist keinen Angriff.</p></div>

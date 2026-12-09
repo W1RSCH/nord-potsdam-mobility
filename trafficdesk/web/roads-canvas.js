@@ -84,8 +84,17 @@
 
   const SignalCanvas = L.Layer.extend({
     initialize(signals) {
-      this._points = signals.map(signal => ({location:signal.location, projected:project(signal.location)}));
+      this._points = signals.map(signal => ({id:signal.id, location:signal.location, projected:project(signal.location)}));
+      this._outages = new Set();
+      this._outageKey = "";
       this._frame = 0;
+    },
+    setOutages(ids) {
+      const key = (ids || []).join("|");
+      if (key === this._outageKey) return;
+      this._outageKey = key;
+      this._outages = new Set(ids || []);
+      this.redraw();
     },
     onAdd(map) {
       this._map = map;
@@ -120,19 +129,21 @@
       ctx.clearRect(0, 0, size.x, size.y);
       const bounds = map.getBounds().pad(.05), scale = 2 ** map.getZoom(), origin = map.getPixelOrigin();
       const radius = map.getZoom() >= 14 ? 4.5 : 3.2;
-      ctx.fillStyle = "#ffc86a";
       ctx.strokeStyle = "#28302d";
       ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      for (const point of this._points) {
-        if (!bounds.contains([point.location[1], point.location[0]])) continue;
-        const x = point.projected[0] * scale - origin.x;
-        const y = point.projected[1] * scale - origin.y;
-        ctx.moveTo(x + radius, y);
-        ctx.arc(x, y, radius, 0, Math.PI * 2);
+      for (const outage of [false, true]) {
+        ctx.fillStyle = outage ? "#f05d67" : "#ffc86a";
+        ctx.beginPath();
+        for (const point of this._points) {
+          if (this._outages.has(point.id) !== outage || !bounds.contains([point.location[1], point.location[0]])) continue;
+          const x = point.projected[0] * scale - origin.x;
+          const y = point.projected[1] * scale - origin.y;
+          ctx.moveTo(x + radius, y);
+          ctx.arc(x, y, radius, 0, Math.PI * 2);
+        }
+        ctx.fill();
+        ctx.stroke();
       }
-      ctx.fill();
-      ctx.stroke();
     }
   });
   window.SignalCanvas = SignalCanvas;

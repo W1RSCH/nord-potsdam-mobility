@@ -265,6 +265,7 @@ def _vbb_routes(bounds):
     return list(routes_by_id.values()) or MODEL.transit_routes
 
 
+@lru_cache(maxsize=1)
 def _lsa_signals():
     path = ROOT / "data" / "lsa_signals.json"
     try:
@@ -273,6 +274,33 @@ def _lsa_signals():
         return []
     nodes = set(MODEL.graph)
     return [signal for signal in source.get("signals", []) if signal.get("id") in nodes]
+
+
+def _affected_lsa_signals(events):
+    """OSM signal points in the simulated outage area, separate from user sensors."""
+    signals = _lsa_signals()
+    affected = set()
+    for event in events:
+        if event.get("observations", {}).get("lsa_status") != 0:
+            continue
+        scope, location = event.get("scope"), event.get("location")
+        if scope == "area":
+            affected.update(signal["id"] for signal in signals)
+            continue
+        if not location or len(location) != 2:
+            continue
+        lon, lat = map(float, location)
+        lon_scale = 111320 * math.cos(math.radians(lat))
+        distances = [(signal["id"], math.hypot((signal["location"][0] - lon) * lon_scale,
+                                                (signal["location"][1] - lat) * 111320))
+                     for signal in signals]
+        if event.get("lsa_impact") == "nearest":
+            if distances:
+                affected.add(min(distances, key=lambda item: item[1])[0])
+        else:
+            radius = float(event.get("radius_m", 150 if scope != "radius" else 500))
+            affected.update(signal_id for signal_id, distance in distances if distance <= radius)
+    return sorted(affected)
 
 
 @lru_cache(maxsize=1)
@@ -447,6 +475,7 @@ class Handler(BaseHTTPRequestHandler):
             map_case = qs.get("map_case", ["managed"])[0]
             state = MODEL.state(minute, active_events, strategy_on, map_case, measures=measure_instances)
             state["active_events"] = [{"id":e["id"],"template_id":e.get("template_id",e["id"]),"placement_id":e.get("placement_id"),"name":e["name"],"category":e.get("category", "Unplanbar")} for e in active_events]
+            state["affected_lsa_signals"] = _affected_lsa_signals(active_events)
             state["sensor_readings"] = readings
             state["trigger_readings"] = _trigger_readings(readings, current_workspace()["strategies"])
             state["strategy_triggered"] = triggered
