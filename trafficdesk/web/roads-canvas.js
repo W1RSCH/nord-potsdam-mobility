@@ -33,6 +33,7 @@
     onRemove(map) {
       map.off("moveend zoomend resize", this.redraw, this);
       cancelAnimationFrame(this._frame);
+      this._frame = 0;
       this._canvas.remove();
       this._map = null;
     },
@@ -108,6 +109,7 @@
     onRemove(map) {
       map.off("moveend zoomend resize", this.redraw, this);
       cancelAnimationFrame(this._frame);
+      this._frame = 0;
       this._canvas.remove();
       this._map = null;
     },

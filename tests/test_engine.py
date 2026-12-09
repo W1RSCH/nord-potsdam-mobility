@@ -104,6 +104,24 @@ class TrafficModelTests(unittest.TestCase):
                                         True, include_links=True, measures=measures)
         self.assertEqual(fast, reference)
 
+    def test_modal_shift_conserves_trips_and_separates_transit_delay_from_load(self):
+        frost = {"scope": "area", "start": 0, "duration": 1440, "effects": {"bike_flow_pct": -45}}
+        priority = {"scope": "area", "effects": {"car_to_transit_pct": 3, "transit_delay_pct": -16}}
+        more_places = {"scope": "area", "effects": {"transit_capacity_pct": 20}}
+        modal = self.model._modal_demand([frost], [priority, more_places])
+        self.assertAlmostEqual(60 * modal["car"] + 25 * modal["transit"] + 15 * modal["bike"], 100)
+        state = self.model.state(480, [frost], True, map_case="summary", measures=[priority])
+        base, event, managed = (state[key] for key in ("baseline", "event_only", "managed"))
+        self.assertLess(event["bike_flow"], base["bike_flow"])
+        self.assertGreater(event["car_demand_index"], base["car_demand_index"])
+        self.assertGreater(event["transit_demand_index"], base["transit_demand_index"])
+        self.assertLess(managed["car_demand_index"], event["car_demand_index"])
+        self.assertGreater(managed["transit_occupancy"], event["transit_occupancy"])
+        self.assertLess(managed["transit_delay"], event["transit_delay"])
+        expanded = self.model.state(480, [frost], True, map_case="summary", measures=[priority, more_places])["managed"]
+        self.assertEqual(expanded["transit_demand_index"], managed["transit_demand_index"])
+        self.assertLess(expanded["transit_occupancy"], managed["transit_occupancy"])
+
 
 if __name__ == "__main__":
     unittest.main()

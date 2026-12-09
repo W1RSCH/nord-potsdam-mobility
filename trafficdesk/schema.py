@@ -19,6 +19,12 @@ MEASURE_SCOPE = {
     "LSA-Knotenpunkt": "lsa",
 }
 
+TRANSIT_DEFAULTS = {
+    "m-transit": {"car_to_transit_pct": 3},
+    "m-transit-priority": {"car_to_transit_pct": 1},
+    "m-park-ride": {"car_to_transit_pct": 2},
+    "m-transit-frequency": {"car_to_transit_pct": 2, "transit_capacity_pct": 20},
+}
 
 def normalize_event(source: dict) -> dict:
     item = deepcopy(source)
@@ -48,6 +54,8 @@ def normalize_measure(source: dict) -> dict:
         old = MEASURE_EFFECTS.get(item.get("id"), (0, 0, 0, 0, 0))
         item["effects"] = {key: round(value * 100, 2) for key, value in zip(
             ("demand_pct", "capacity_pct", "speed_pct", "transit_delay_pct", "bike_speed_pct"), old)}
+    for key, value in TRANSIT_DEFAULTS.get(item.get("id"), {}).items():
+        item["effects"].setdefault(key, value)
     if not isinstance(item.get("placements"), list):
         placement = None
         if item["scope"] != "area" and item.get("location"):
@@ -107,6 +115,6 @@ def active_measure_instances(templates: list[dict]) -> list[dict]:
         if template.get("scope") == "area":
             result.append(template)
         else:
-            result.extend({**template, **placement, "id": f"{template['id']}:{placement['id']}"}
+            result.extend({**template, **placement, "id": f"{template['id']}:{placement['id']}", "template_id": template["id"]}
                           for placement in template.get("placements", []) if placement.get("enabled", True))
     return result

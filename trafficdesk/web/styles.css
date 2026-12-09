@@ -47,3 +47,15 @@
 .comparison-chart-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.comparison-chart-head h3{margin:0}.chart-expand{width:26px;height:26px;font-size:18px}
 .chart-dialog{width:min(95vw,1100px);max-height:92vh;overflow:auto;border:1px solid #48645b;border-radius:14px;background:#101c1f;color:#eaf4ef;padding:18px}.chart-dialog::backdrop{background:#000b}.chart-dialog #chart-dialog-close{display:block;margin-left:auto;margin-bottom:8px}.chart-dialog .comparison-chart{border:0;background:transparent}.chart-dialog .chart-expand{display:none}.chart-dialog .comparison-chart h3{font-size:20px}.chart-dialog .comparison-chart svg{max-height:72vh}
 @media(max-width:700px){.sensor-card{flex-wrap:wrap}.sensor-card>div{flex-basis:100%}.run-detail-head{flex-wrap:wrap}.run-expand{flex-basis:100%}}
+.map-sensor-icon {
+  display: grid;
+  place-items: center;
+}
+.map-sensor-icon > span {
+  width: 15px;
+  height: 15px;
+  box-sizing: border-box;
+  border: 2px solid #142226;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #e6f4f0a8;
+}

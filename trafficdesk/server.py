@@ -20,6 +20,12 @@ from urllib.parse import parse_qs, urlparse
 from engine import TrafficModel
 from schema import active_event_instances, active_measure_instances, normalize_workspace
 
+MEASURE_EFFECT_RANGES = {
+    "demand_pct": (-90, 200), "capacity_pct": (-95, 200), "speed_pct": (-95, 100),
+    "transit_delay_pct": (-90, 100), "bike_speed_pct": (-90, 100),
+    "car_to_transit_pct": (0, 100), "transit_capacity_pct": (-90, 200),
+}
+
 
 ROOT = Path(__file__).parent
 WEB = ROOT / "web"
@@ -107,6 +113,14 @@ def validate_project(payload: dict) -> dict:
             raise ValueError("Ungültige Maßnahme in der Projektdatei.")
         if measure.get("scope") not in {"area", "radius", "road", "bridge", "lsa"} or not isinstance(measure.get("effects"), dict):
             raise ValueError("Ungültiger Maßnahmenbereich in der Projektdatei.")
+        for key in ("car_to_transit_pct", "transit_capacity_pct"):
+            low, high = MEASURE_EFFECT_RANGES[key]
+            try:
+                value = float(measure["effects"].get(key, 0))
+            except (TypeError, ValueError):
+                raise ValueError(f"Ungültiger Wirkungswert für {key}.") from None
+            if not low <= value <= high:
+                raise ValueError(f"Ungültiger Wirkungswert für {key}.")
         for placement in measure.get("placements", []):
             if not isinstance(placement, dict) or _jsonable_location(placement.get("location")) is None:
                 raise ValueError("Ungültiger Maßnahmenort in der Projektdatei.")
@@ -170,7 +184,12 @@ def _sensor_readings(event, minute, metrics=None):
     base_values = dict(values)
     generic_events = [e for e in events if e.get("scope") in {"area", "radius", "road", "bridge"}]
     values["Uhrzeit"] = minute
-    values["Radverkehr"] = MODEL._bike_metrics(minute, events)["bike_flow"]
+    values["Radverkehr"] = metrics["bike_flow"] if metrics else MODEL._bike_metrics(minute, events)["bike_flow"]
+    if metrics:
+        # A representative vehicle, scaled by the same passenger demand per place as the KPI.
+        base_places = 50
+        base_values["Fahrgastzahl"] = round(base_places * metrics["transit_occupancy"] / 100, 1)
+        base_values["Verspätung"] = metrics["transit_delay"]
     result=[]
     event_links = [(item, set() if item.get("scope") == "area" else MODEL._event_links(item)) for item in generic_events]
     for sensor in _detectors():
@@ -482,6 +501,10 @@ class Handler(BaseHTTPRequestHandler):
             state["active_strategies"] = [{"id": item["id"], "name": item["name"], "priority": item.get("priority", 5)} for item in matches]
             state["selected_strategy"] = {"id": strategy["id"], "name": strategy["name"]} if strategy else None
             state["applied_measures"] = [measure_lookup[measure_id]["name"] for measure_id in sorted(applied_measures) if any(m.get("id", "").startswith(measure_id + ":") or m.get("id") == measure_id for m in measure_instances)]
+            if qs.get("compact_map") == ["1"]:
+                state["map_metrics"] = {"links": state["map_metrics"].get("links", [])}
+                for case in ("baseline", "event_only", "managed"):
+                    state[case].pop("links", None)
             self._send_json(state)
             return
         if parsed.path == "/api/health":
@@ -570,6 +593,7 @@ class Handler(BaseHTTPRequestHandler):
                 event = {"id": event_id, "name": str(body["name"]).strip()[:120], "description": str(body.get("description", ""))[:500], "category": category,
                          "scope": scope, "start": max(0, min(1439, int(body.get("start", 480)))), "duration": max(5, min(1440, int(body.get("duration", 60)))),
                          "enabled": bool(body.get("enabled", True)), "effects": clean_effects, "observations": clean_observations,
+                         "lsa_impact": "nearest" if body.get("lsa_impact") == "nearest" else "all",
                          "placements": previous.get("placements", []) if previous and previous.get("scope") == scope else []}
                 if scope == "radius":
                     event["radius_m"] = max(100, min(10000, int(body.get("radius_m", 500))))
@@ -656,9 +680,8 @@ class Handler(BaseHTTPRequestHandler):
                 raw_effects = body.get("effects", {})
                 if not isinstance(raw_effects, dict):
                     raise ValueError("Ungültige Maßnahmenwirkung.")
-                ranges = {"demand_pct": (-90, 200), "capacity_pct": (-95, 200), "speed_pct": (-95, 100), "transit_delay_pct": (-90, 100), "bike_speed_pct": (-90, 100)}
                 effects = {}
-                for key, (low, high) in ranges.items():
+                for key, (low, high) in MEASURE_EFFECT_RANGES.items():
                     value = float(raw_effects.get(key, 0))
                     if not math.isfinite(value) or not low <= value <= high:
                         raise ValueError(f"Ungültiger Wirkungswert für {key}.")

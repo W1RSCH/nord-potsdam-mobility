@@ -118,11 +118,11 @@ def _fallback_roads() -> list[dict[str, Any]]:
     return out
 
 
-def _transit_occupancy(minute: int, road_utilization: float, transit_delay: float) -> float:
-    """Illustrative seat occupancy proxy; no observed passenger counts are available."""
+def _base_transit_occupancy(minute: int) -> float:
+    """Illustrative demand relative to available passenger places by time of day."""
     morning = max(0.0, 1.0 - abs(minute - 480) / 150) * 15
     evening = max(0.0, 1.0 - abs(minute - 1020) / 180) * 12
-    return round(min(150.0, max(0.0, 20 + .65 * road_utilization + morning + evening + 1.4 * transit_delay)), 1)
+    return 32 + morning + evening
 
 
 class TrafficModel:
@@ -363,10 +363,13 @@ class TrafficModel:
                       include_links: bool, measure_ids: set[str] | None,
                       measures: list[dict[str, Any]] | None) -> dict[str, Any]:
         active = [item for item in events if item.get("enabled", True) and int(item.get("start", 0)) <= minute < int(item.get("start", 0)) + int(item.get("duration", 0))]
-        ratio = np.clip(self.base_factors * self._time_profile(minute) + self.base_noise, .08, .96)
+        active_measures = measures if strategy_on else None
+        modal = self._modal_demand(active, active_measures)
+        ratio = np.clip(self.base_factors * self._time_profile(minute) + self.base_noise, .08, .96) * modal["car"]
         speed_factor = np.ones(len(self.links))
         capacity_factor = np.ones(len(self.links))
         affected = np.zeros(len(self.links), dtype=bool)
+        closed = np.zeros(len(self.links), dtype=bool)
         for item in active:
             idx = self._affected_indices(item)
             affected[idx] = True
@@ -377,8 +380,10 @@ class TrafficModel:
             lanes_closed = effect.get("lanes_closed", "0")
             if lanes_closed == "all":
                 capacity_factor[idx] *= .02
+                closed[idx] = True
             elif int(lanes_closed):
                 capacity_factor[idx] *= np.maximum(.02, (self.lanes[idx] - int(lanes_closed)) / np.maximum(self.lanes[idx], 1))
+                closed[idx] |= self.lanes[idx] <= int(lanes_closed)
         if strategy_on:
             for item in measures or []:
                 spatial = {**item, "scope": "radius", "radius_m": item.get("radius_m", 250)} if item.get("scope") == "lsa" else item
@@ -399,13 +404,15 @@ class TrafficModel:
         speed = np.clip(self.speeds * speed_factor * (1 - .68 * np.maximum(0, vc - .65)), 4, self.speeds * 2)
         queue = np.maximum(0, volume - capacity) * .025 + np.maximum(0, vc - .9) * 55
         propagated = queue.copy()
-        for _ in range(3):
-            next_queue = propagated.copy()
-            downstream_q = propagated[self.downstream_indices]
-            spill = np.where(downstream_q >= 12, np.minimum(220, downstream_q * .52), 0)
-            np.maximum.at(next_queue, self.upstream_indices, spill)
-            propagated = next_queue
+        if np.any(queue >= 12):
+            for _ in range(3):
+                next_queue = propagated.copy()
+                downstream_q = propagated[self.downstream_indices]
+                spill = np.where(downstream_q >= 12, np.minimum(220, downstream_q * .52), 0)
+                np.maximum.at(next_queue, self.upstream_indices, spill)
+                propagated = next_queue
         flow = np.minimum(volume, capacity * 1.18)
+        flow[closed] = 0
         total_flow = float(flow.sum())
         weighted_speed = float(np.dot(flow, speed)) / max(total_flow, 1)
         travel_time = float(np.mean(self.lengths / np.maximum(speed, 1) * 60))
@@ -423,7 +430,7 @@ class TrafficModel:
                   "queue": round(float(propagated.sum()), 1), "transit_delay": round(max(.2, transit_delay), 1),
                   "event_active": bool(active), "affected_count": int(np.count_nonzero(affected)),
                   "target_speed": round(float(speed[target]), 1), "target_vc": round(float(vc[target]), 2)}
-        result["transit_occupancy"] = _transit_occupancy(minute, result["utilization"], result["transit_delay"])
+        result.update(self._demand_metrics(minute, active, active_measures, modal, measure_ids if strategy_on else None))
         if include_links:
             result["links"] = [{"id": link["id"], "flow": round(float(flow[i])), "vc": round(float(vc[i]), 2),
                                  "speed": round(float(speed[i]), 1), "queue": round(float(propagated[i]), 1),
@@ -437,6 +444,8 @@ class TrafficModel:
             return self._metrics_fast(minute, event_list, strategy_on, include_links, measure_ids, measures)
         event_list = event if isinstance(event, list) else ([event] if event else [])
         active_events = [item for item in event_list if item.get("enabled", True) and int(item.get("start", 0)) <= minute < int(item.get("start", 0)) + int(item.get("duration", 0))]
+        active_measures = measures if strategy_on else None
+        modal = self._modal_demand(active_events, active_measures)
         active = bool(active_events)
         event_type = active_events[0].get("type") if active else None
         weather_overlay = any(item.get("weather_overlay") for item in active_events)
@@ -458,8 +467,9 @@ class TrafficModel:
         prelim: dict[str, dict[str, float | bool]] = {}
         profile = self._time_profile(minute)
         for link in self.links:
-            ratio = max(.08, min(.96, link["_base_factor"] * profile + link["_base_noise"]))
+            ratio = max(.08, min(.96, link["_base_factor"] * profile + link["_base_noise"])) * modal["car"]
             speed_factor, capacity_factor = 1.0, 1.0
+            closed = False
             is_affected = link["id"] in affected
             for item, link_ids in affected_by:
                 if link["id"] not in link_ids:
@@ -472,7 +482,9 @@ class TrafficModel:
                     lanes_closed = impact.get("lanes_closed", "0")
                     if lanes_closed == "all":
                         capacity_factor *= .02
+                        closed = True
                     else:
+                        closed |= int(lanes_closed) >= int(link.get("lanes", 1))
                         capacity_factor *= max(.02, (float(link.get("lanes", 1)) - int(lanes_closed)) / max(float(link.get("lanes", 1)), 1))
                 elif item.get("type") == "weather":
                     speed_factor *= .67; capacity_factor *= .61
@@ -484,6 +496,7 @@ class TrafficModel:
                     speed_factor *= .66; capacity_factor *= .44; ratio += .18
                 elif item.get("type") == "bridge_closure":
                     speed_factor *= .08; capacity_factor *= .02
+                    closed = True
             if weather_overlay and event_type != "weather":
                 speed_factor *= .67
                 capacity_factor *= .61
@@ -504,7 +517,7 @@ class TrafficModel:
             speed = max(4.0, min(link["speed"] * 2, link["speed"] * speed_factor * (1 - 0.68 * max(0, vc - 0.65))))
             overload = max(0.0, volume - capacity)
             queue = overload * 0.025 + max(0, vc - 0.9) * 55
-            prelim[link["id"]] = {"flow": min(volume, capacity * 1.18), "vc": vc, "speed": speed, "queue": queue, "affected": is_affected}
+            prelim[link["id"]] = {"flow": 0.0 if closed else min(volume, capacity * 1.18), "vc": vc, "speed": speed, "queue": queue, "affected": is_affected}
         # A few propagation rounds make queues spill upstream through the directed graph.
         propagated = {key: float(item["queue"]) for key, item in prelim.items()}
         for _ in range(3):
@@ -528,7 +541,7 @@ class TrafficModel:
         transit_delay = round(max(.2, transit_delay * transit_multiplier), 1)
         target_data = prelim.get(next((item.get("edge_id") for item in active_events if item.get("edge_id")), self.target["id"]), prelim[self.target["id"]])
         result = {"flow": round(total_flow), "utilization": round(mean_vc * 100, 1), "speed": round(weighted_speed, 1), "travel_time": round(travel_time, 2), "queue": round(queue_total, 1), "transit_delay": round(transit_delay, 1), "event_active": active, "affected_count": len(affected), "target_speed": round(float(target_data["speed"]), 1), "target_vc": round(float(target_data["vc"]), 2)}
-        result["transit_occupancy"] = _transit_occupancy(minute, result["utilization"], result["transit_delay"])
+        result.update(self._demand_metrics(minute, active_events, active_measures, modal, measure_ids if strategy_on else None))
         if include_links:
             features = []
             for link in self.map_links:
@@ -537,7 +550,53 @@ class TrafficModel:
             result["links"] = features
         return result
 
-    def _bike_metrics(self, minute: int, event: dict[str, Any] | list[dict[str, Any]] | None, measure_ids: set[str] | None = None, measures: list[dict[str, Any]] | None = None) -> dict[str, float]:
+    def _modal_demand(self, events: list[dict], measures: list[dict] | None = None) -> dict[str, float]:
+        # Reference pool of 100 motorized and bicycle trips; illustrative, not survey data.
+        car, transit, bike = 60.0, 25.0, 15.0
+        for event in events:
+            if event.get("scope") in {"area", "radius", "road", "bridge"}:
+                change = float(event.get("effects", {}).get("bike_flow_pct", 0))
+            elif event.get("type") == "weather" or event.get("weather_overlay"):
+                change = -45.0
+            elif event.get("type") == "bridge_closure":
+                change = -14.0
+            else:
+                continue
+            shift = min(car + transit, bike * max(-.9, change / 100))
+            bike += shift
+            if shift < 0:
+                # Of the discontinued bicycle trips, 40% move to cars and 60% to transit.
+                car -= .4 * shift
+                transit -= .6 * shift
+            elif shift and car + transit:
+                car_share = car / (car + transit)
+                car -= car_share * shift
+                transit -= (1 - car_share) * shift
+        places = 1.0
+        applied = set()
+        for measure in measures or []:
+            measure_id = measure.get("template_id")
+            if measure_id in applied:
+                continue
+            if measure_id is not None:
+                applied.add(measure_id)
+            effect = measure.get("effects", {})
+            shift = car * min(1.0, max(0.0, float(effect.get("car_to_transit_pct", 0)) / 100))
+            car -= shift
+            transit += shift
+            places *= max(.1, 1 + float(effect.get("transit_capacity_pct", 0)) / 100)
+        return {"car": car / 60, "transit": transit / 25, "bike": bike / 15, "places": places}
+
+    def _demand_metrics(self, minute, events, measures, modal, measure_ids):
+        return {
+            **self._bike_metrics(minute, events, measure_ids, measures, modal["bike"]),
+            "car_demand_index": round(100 * modal["car"], 1),
+            "transit_demand_index": round(100 * modal["transit"], 1),
+            "transit_capacity_index": round(100 * modal["places"], 1),
+            "transit_occupancy": round(_base_transit_occupancy(minute) * modal["transit"] / modal["places"], 1),
+        }
+
+    def _bike_metrics(self, minute: int, event: dict[str, Any] | list[dict[str, Any]] | None, measure_ids: set[str] | None = None, measures: list[dict[str, Any]] | None = None, flow_factor: float | None = None) -> dict[str, float]:
         morning = [x["morning_bikes_h"] for x in self.bike_counts if isinstance(x.get("morning_bikes_h"), (int, float))]
         evening = [x["afternoon_bikes_h"] for x in self.bike_counts if isinstance(x.get("afternoon_bikes_h"), (int, float))]
         base_morning = sum(morning) / len(morning) if morning else 36.0
@@ -547,22 +606,24 @@ class TrafficModel:
         flow = (base_morning if hour < 12 else base_evening) * (.22 + .78 * peak)
         speed = 16.0
         event_list = event if isinstance(event, list) else ([event] if event else [])
+        if flow_factor is None:
+            active = [item for item in event_list if item.get("enabled", True) and int(item.get("start", 0)) <= minute < int(item.get("start", 0)) + int(item.get("duration", 0))]
+            flow_factor = self._modal_demand(active, measures)["bike"]
         for item in event_list:
             if not (item.get("enabled", True) and int(item.get("start", 0)) <= minute < int(item.get("start", 0)) + int(item.get("duration", 0))):
                 continue
             if item.get("scope") in {"area", "radius", "road", "bridge"}:
                 impact = item.get("effects", {})
-                flow *= max(.1, 1 + float(impact.get("bike_flow_pct", 0)) / 100)
                 speed *= max(.1, 1 + float(impact.get("bike_speed_pct", 0)) / 100)
             elif item.get("type") == "weather" or item.get("weather_overlay"):
-                flow *= .55; speed *= .72
+                speed *= .72
             elif item.get("type") == "bridge_closure":
-                flow *= .86; speed *= .9
+                speed *= .9
         for mid in measure_ids or set():
             if mid in MEASURE_EFFECTS: speed *= 1 + MEASURE_EFFECTS[mid][4]
         for measure in measures or []:
             speed *= max(.1, 1 + float(measure.get("effects", {}).get("bike_speed_pct", 0)) / 100)
-        return {"bike_flow": round(flow, 1), "bike_speed": round(speed, 1), "bike_count_stations": len(self.bike_counts)}
+        return {"bike_flow": round(flow * flow_factor, 1), "bike_speed": round(speed, 1), "bike_count_stations": len(self.bike_counts)}
 
     def _cached_metrics(self, minute: int, event: dict[str, Any] | list[dict[str, Any]] | None, include_links: bool) -> dict[str, Any]:
         key = (minute, json.dumps(event, sort_keys=True, ensure_ascii=False) if event else "", include_links)
@@ -590,9 +651,6 @@ class TrafficModel:
                 event_only.pop("links", None)
             if map_case != "managed":
                 managed.pop("links", None)
-        baseline.update(self._bike_metrics(minute, None))
-        event_only.update(self._bike_metrics(minute, event))
-        managed.update(self._bike_metrics(minute, event, measure_ids if effective_strategy_on else None, measures if effective_strategy_on else None))
         mapped = {"baseline": baseline, "event_only": event_only, "managed": managed}.get(map_case, managed)
         return {"minute": minute, "baseline": baseline, "event_only": event_only, "managed": managed, "map_case": map_case, "map_metrics": mapped, "strategy_active": effective_strategy_on, "strategy_mode": "auto" if strategy_on is None else ("manual-on" if strategy_on else "manual-off"), "detections": detections, "synthetic": True, "model": "Link- und Knotenmodell mit vereinfachter Rückstauausbreitung; 5-Minuten-Zeitschritt"}
 

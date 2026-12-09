@@ -256,7 +256,7 @@
         "name": "ÖPNV-Korridor priorisieren und informieren",
         "category": "Verlagerung / ÖPNV-Bevorrechtigung",
         "system": "ÖPNV-Betrieb / Fahrgastinformation",
-        "effect": "Reduziert die synthetische Angebotsbeeinträchtigung; keine Fahrgastzahlen vorhanden.",
+        "effect": "Senkt die modellierte ÖPNV-Verspätung um 16 %. 3 % der Kfz-Fahrten wechseln zum ÖPNV, bei unverändertem Platzangebot.",
         "enabled": true,
         "conflict_group": "transit",
         "scope": "area",
@@ -265,7 +265,8 @@
           "capacity_pct": 0.0,
           "speed_pct": 0.0,
           "transit_delay_pct": -16.0,
-          "bike_speed_pct": 0.0
+          "bike_speed_pct": 0.0,
+          "car_to_transit_pct": 3
         },
         "placements": []
       },
@@ -424,7 +425,7 @@
         "name": "ÖPNV-Bevorrechtigung an LSA",
         "category": "ÖPNV-Betrieb",
         "system": "LSA / Bus",
-        "effect": "Senkt modellierte ÖPNV-Verspätung; geringe Kfz-Kapazitätswirkung.",
+        "effect": "Verkürzt die ÖPNV-Verspätung durch Bevorrechtigung an der LSA. 1 % der modellierten Kfz-Fahrten wechselt zum ÖPNV.",
         "enabled": true,
         "scope": "lsa",
         "effects": {
@@ -432,7 +433,8 @@
           "capacity_pct": -2.0,
           "speed_pct": 0.0,
           "transit_delay_pct": -24.0,
-          "bike_speed_pct": 0.0
+          "bike_speed_pct": 0.0,
+          "car_to_transit_pct": 1
         },
         "placements": [
           {
@@ -525,7 +527,7 @@
         "name": "P+R-Angebot und Schienenverkehr stärken",
         "category": "Verkehrsmittelwahl",
         "system": "P+R / Schienenverkehr",
-        "effect": "Verlagert einen kleinen Teil der Kfz-Nachfrage zum ÖPNV.",
+        "effect": "Stärkt den Umstieg auf die Schiene. 2 % der modellierten Kfz-Fahrten wechseln zum ÖPNV.",
         "enabled": true,
         "scope": "area",
         "effects": {
@@ -533,7 +535,8 @@
           "capacity_pct": 0.0,
           "speed_pct": 0.0,
           "transit_delay_pct": -5.0,
-          "bike_speed_pct": 2.0
+          "bike_speed_pct": 2.0,
+          "car_to_transit_pct": 2
         },
         "placements": []
       },
@@ -542,7 +545,7 @@
         "name": "ÖPNV-Takt verdichten und Linien anpassen",
         "category": "ÖPNV-Betrieb",
         "system": "Bus / Tram / Bahn",
-        "effect": "Senkt die Angebotsverspätung im betroffenen Gebiet.",
+        "effect": "Erhöht das modellierte ÖPNV-Platzangebot um 20 %. 2 % der Kfz-Fahrten wechseln zum ÖPNV.",
         "enabled": true,
         "scope": "area",
         "effects": {
@@ -550,7 +553,9 @@
           "capacity_pct": 0.0,
           "speed_pct": 0.0,
           "transit_delay_pct": -22.0,
-          "bike_speed_pct": 0.0
+          "bike_speed_pct": 0.0,
+          "car_to_transit_pct": 2,
+          "transit_capacity_pct": 20
         },
         "placements": []
       },
